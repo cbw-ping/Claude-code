@@ -1,0 +1,21 @@
+config.yaml
+__pycache__/
+.DS_Store
+.pytest_cache/
+*.pyc
+.venv/
+*.egg-info/
+dist/
+build/
+.idea/
+.vscode/
+.cbwcode/
+.claude/
+CLAUDE.md
+
+# Playwright snapshot leaks
+example-com-snapshot.md
+example-*.md
+
+# Playwright MCP 运行日志
+.playwright-mcp/
