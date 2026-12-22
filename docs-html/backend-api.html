@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-CN" xml:lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>CBWCode 后端接口文档（HTTP / WebSocket）</title>
+  <style>
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header class="topnav">
+  <a class="brand" href="index.html">CBWCode <span>Docs</span></a>
+  <a href="backend-api.html">后端接口文档</a>
+  <a href="frontend-data.html">前端接收数据文档</a>
+  <a href="index.html">文档首页</a>
+</header>
+<main>
+<header id="title-block-header">
+<h1 class="title">CBWCode 后端接口文档（HTTP / WebSocket）</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#cbwcode-后端接口文档http--websocket"
+id="toc-cbwcode-后端接口文档http--websocket">CBWCode 后端接口文档（HTTP
+/ WebSocket）</a>
+<ul>
+<li><a href="#1-范围与启动方式" id="toc-1-范围与启动方式">1.
+范围与启动方式</a>
+<ul>
+<li><a href="#11-哪些模式提供网络接口"
+id="toc-11-哪些模式提供网络接口">1.1 哪些模式提供网络接口</a></li>
+<li><a href="#12-启动命令" id="toc-12-启动命令">1.2 启动命令</a></li>
+<li><a href="#13-配置加载与启动期行为"
+id="toc-13-配置加载与启动期行为">1.3 配置加载与启动期行为</a></li>
+<li><a href="#14-鉴权与传输安全" id="toc-14-鉴权与传输安全">1.4
+鉴权与传输安全</a></li>
+</ul></li>
+<li><a href="#2-http-接口" id="toc-2-http-接口">2. HTTP 接口</a></li>
+<li><a href="#3-websocket-接口" id="toc-3-websocket-接口">3. WebSocket
+接口</a>
+<ul>
+<li><a href="#31-地址与握手" id="toc-31-地址与握手">3.1
+地址与握手</a></li>
+<li><a href="#32-帧格式与通用约定" id="toc-32-帧格式与通用约定">3.2
+帧格式与通用约定</a></li>
+<li><a href="#33-连接建立后的首批消息"
+id="toc-33-连接建立后的首批消息">3.3 连接建立后的首批消息</a></li>
+<li><a href="#34-客户端--服务端消息清单"
+id="toc-34-客户端--服务端消息清单">3.4 客户端 → 服务端消息清单</a></li>
+<li><a href="#35-服务端--客户端消息清单"
+id="toc-35-服务端--客户端消息清单">3.5 服务端 → 客户端消息清单</a></li>
+<li><a href="#36-消息顺序概览" id="toc-36-消息顺序概览">3.6
+消息顺序概览</a></li>
+</ul></li>
+<li><a href="#4-斜杠命令通道" id="toc-4-斜杠命令通道">4.
+斜杠命令通道</a>
+<ul>
+<li><a href="#41-解析规则" id="toc-41-解析规则">4.1 解析规则</a></li>
+<li><a href="#42-分发结果" id="toc-42-分发结果">4.2 分发结果</a></li>
+<li><a href="#43-内置命令类型" id="toc-43-内置命令类型">4.3
+内置命令类型</a></li>
+</ul></li>
+<li><a href="#5-错误处理与异常" id="toc-5-错误处理与异常">5.
+错误处理与异常</a>
+<ul>
+<li><a href="#51-没有数字错误码" id="toc-51-没有数字错误码">5.1
+没有数字错误码</a></li>
+<li><a href="#52-常见错误场景" id="toc-52-常见错误场景">5.2
+常见错误场景</a></li>
+<li><a href="#53-http-错误" id="toc-53-http-错误">5.3 HTTP 错误</a></li>
+<li><a href="#54-websocket-断开与关闭码"
+id="toc-54-websocket-断开与关闭码">5.4 WebSocket 断开与关闭码</a></li>
+<li><a href="#55-已知会卡住的场景" id="toc-55-已知会卡住的场景">5.5
+已知会「卡住」的场景</a></li>
+</ul></li>
+<li><a href="#6-并发状态与限制" id="toc-6-并发状态与限制">6.
+并发、状态与限制</a></li>
+<li><a href="#7-已知差异与待确认" id="toc-7-已知差异与待确认">7.
+已知差异与待确认</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="cbwcode-后端接口文档http--websocket">CBWCode 后端接口文档（HTTP
+/ WebSocket）</h1>
+<blockquote>
+<p>代码基线：<code>abf0ac2</code>（Initial commit: CBWCode terminal AI
+coding assistant） 整理日期：2026-12-22
+说明：本文只记录代码中实际存在的接口。没有实现、只有前端占位的部分统一标注为「待确认」。</p>
+</blockquote>
+<h2 id="1-范围与启动方式">1. 范围与启动方式</h2>
+<h3 id="11-哪些模式提供网络接口">1.1 哪些模式提供网络接口</h3>
+<ul>
+<li>只有 <code>--remote</code> 模式会启动 HTTP + WebSocket 服务，入口是
+<code>RemoteServer.run()</code>。</li>
+<li>默认交互式 TUI（不带 <code>--remote</code>）不监听任何端口。</li>
+<li><code>-p</code> 非交互模式只往 stdout 输出文本或 NDJSON，不提供
+HTTP/WebSocket 接口，不在本文范围内。</li>
+<li>代码位置：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/__main__.py#L79-L95" target="_blank" rel="noopener">__main__.py<span class="line-ref">L79-L95</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L118-L137" target="_blank" rel="noopener">remote.py<span class="line-ref">L118-L137</span></a></li>
+</ul>
+<h3 id="12-启动命令">1.2 启动命令</h3>
+<pre class="bash"><code>cbwcode --remote
+# 等价写法
+python -m cbwcode --remote</code></pre>
+<ul>
+<li>命令行参数解析见 <a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/__main__.py#L35-L60" target="_blank" rel="noopener">__main__.py<span class="line-ref">L35-L60</span></a>。</li>
+<li><code>-p</code> 的优先级高于 <code>--remote</code>：同时传入时只执行
+<code>-p</code>，不会启动服务器（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/__main__.py#L79-L95" target="_blank" rel="noopener">__main__.py<span class="line-ref">L79-L95</span></a>）。</li>
+<li>监听地址和端口写死在 <code>RemoteServer</code>
+的构造默认值中：<code>0.0.0.0:18888</code>。CLI 没有提供修改 host/port
+的参数（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L65-L83" target="_blank" rel="noopener">remote.py<span class="line-ref">L65-L83</span></a>）。</li>
+<li>启动成功后终端只打印一行
+<code>Remote UI: http://localhost:18888</code>（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L118-L137" target="_blank" rel="noopener">remote.py<span class="line-ref">L118-L137</span></a>）。</li>
+</ul>
+<h3 id="13-配置加载与启动期行为">1.3 配置加载与启动期行为</h3>
+<p><code>load_config()</code> 实际按以下位置查找并合并配置（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/config.py#L246-L275" target="_blank" rel="noopener">config.py<span class="line-ref">L246-L275</span></a>）：</p>
+<ol type="1">
+<li><code>~/.cbwcode/config.yaml</code></li>
+<li><code>&lt;当前工作目录&gt;/.cbwcode/config.yaml</code></li>
+<li><code>&lt;当前工作目录&gt;/.cbwcode/config.local.yaml</code></li>
+</ol>
+<p>三者按顺序叠加：普通字段由后者覆盖，<code>mcp_servers</code> 按
+<code>name</code> 合并，<code>hooks</code> 追加。合并规则见 <a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/config.py#L211-L243" target="_blank" rel="noopener">config.py<span class="line-ref">L211-L243</span></a>。若一个文件都不存在，直接报错退出。</p>
+<blockquote>
+<p>注意：README 中写的「在项目根目录创建
+<code>config.yaml</code>」与代码实际查找路径不一致，当前代码不会读取仓库根目录的
+<code>config.yaml</code>。此差异已记录在 <a
+href="#7-已知差异与待确认">第 7 节</a>。</p>
+</blockquote>
+<p>启动期关键行为：</p>
+<table>
+<thead>
+<tr class="header">
+<th>行为</th>
+<th>实际表现</th>
+<th>代码位置</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Provider 选择</td>
+<td>固定使用 <code>providers[0]</code>，不支持切换</td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L220-L224" target="_blank" rel="noopener">remote.py<span class="line-ref">L220-L224</span></a></td>
+</tr>
+<tr class="even">
+<td>权限模式</td>
+<td>强制 <code>PermissionMode.DEFAULT</code>，<code>--mode</code>
+和配置文件里的 <code>permission_mode</code> 在 remote 模式下不生效</td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L226-L236" target="_blank" rel="noopener">remote.py<span class="line-ref">L226-L236</span></a></td>
+</tr>
+<tr class="odd">
+<td>工作目录</td>
+<td><code>os.getcwd()</code>，同时作为路径沙箱根目录</td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L222-L235" target="_blank" rel="noopener">remote.py<span class="line-ref">L222-L235</span></a></td>
+</tr>
+<tr class="even">
+<td>会话</td>
+<td>进程启动时创建一个 session，所有连接共享该 session</td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L238-L243" target="_blank" rel="noopener">remote.py<span class="line-ref">L238-L243</span></a></td>
+</tr>
+<tr class="odd">
+<td>MCP</td>
+<td>若配置了 <code>mcp_servers</code>，启动时逐个连接并注册为
+<code>mcp_&lt;server&gt;_&lt;tool&gt;</code> 工具（单下划线）</td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L351-L384" target="_blank" rel="noopener">remote.py<span class="line-ref">L351-L384</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/mcp/tool_wrapper.py#L71-L86" target="_blank" rel="noopener">mcp/tool_wrapper.py<span class="line-ref">L71-L86</span></a></td>
+</tr>
+<tr class="even">
+<td>工具集</td>
+<td>默认文件/命令工具 + <code>ToolSearch</code> + <code>LoadSkill</code>
++ <code>Agent</code> + <code>TeamCreate</code> + <code>TeamDelete</code>
++ <code>TaskStop</code> + <code>SyntheticOutput</code>；注意
+<strong>没有注册 <code>AskUserQuestion</code></strong></td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L248-L324" target="_blank" rel="noopener">remote.py<span class="line-ref">L248-L324</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/tools/__init__.py#L137-L154" target="_blank" rel="noopener">tools/__init__.py<span class="line-ref">L137-L154</span></a></td>
+</tr>
+<tr class="odd">
+<td>配置错误</td>
+<td><code>ConfigError</code> 输出到 stderr 并 <code>exit(1)</code></td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/__main__.py#L62-L66" target="_blank" rel="noopener">__main__.py<span class="line-ref">L62-L66</span></a></td>
+</tr>
+<tr class="even">
+<td>Hook 配置错误</td>
+<td>输出到 stderr 并 <code>exit(1)</code></td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/__main__.py#L71-L77" target="_blank" rel="noopener">__main__.py<span class="line-ref">L71-L77</span></a></td>
+</tr>
+<tr class="odd">
+<td>端口被占用等启动异常</td>
+<td>代码没有捕获，异常直接抛到
+<code>asyncio.run()</code>，进程退出并打印 traceback</td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L118-L137" target="_blank" rel="noopener">remote.py<span class="line-ref">L118-L137</span></a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="14-鉴权与传输安全">1.4 鉴权与传输安全</h3>
+<ul>
+<li>没有鉴权、没有 Token、没有 Origin 校验。</li>
+<li>默认监听 <code>0.0.0.0</code>，同一网络内可直接访问。</li>
+<li>服务端本身只支持明文 <code>ws://</code>；<code>wss://</code>
+需要自行在前面加反向代理。</li>
+<li>路径沙箱只限制文件类工具的路径，不等于网络隔离。</li>
+</ul>
+<p>因此不要直接暴露到公网。</p>
+<hr />
+<h2 id="2-http-接口">2. HTTP 接口</h2>
+<p>服务端在 WebSocket 升级之前拦截普通 HTTP 请求，只有三个分支（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L143-L159" target="_blank" rel="noopener">remote.py<span class="line-ref">L143-L159</span></a>）：</p>
+<table>
+<thead>
+<tr class="header">
+<th>方法与路径</th>
+<th>返回</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>任意方法 <code>/</code></td>
+<td><code>200 OK</code>，<code>Content-Type: text/html; charset=utf-8</code>，body
+为内置单页 HTML</td>
+<td>代码只判断 path，不判断请求方法，也没有对 HEAD/OPTIONS
+做特殊处理</td>
+</tr>
+<tr class="even">
+<td><code>GET /ws</code>（带 Upgrade）</td>
+<td><code>101 Switching Protocols</code></td>
+<td>WebSocket 端点，详见第 3 节</td>
+</tr>
+<tr class="odd">
+<td>其他路径</td>
+<td><code>404 Not Found</code>，body 为 <code>404 Not Found</code></td>
+<td>包括 <code>/ws</code> 带查询串的情况，见下</td>
+</tr>
+</tbody>
+</table>
+<p>补充说明：</p>
+<ul>
+<li>代码只显式设置了 <code>/</code> 的
+<code>Content-Type</code>，其余响应头由 <code>websockets</code>
+库补充，代码未控制。</li>
+<li>没有静态资源路由，HTML 引用的 <code>marked</code> 来自
+CDN（<code>cdn.jsdelivr.net</code>），离线环境下 Markdown
+渲染会退化为纯文本（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/web_content.py#L213-L245" target="_blank" rel="noopener">web_content.py<span class="line-ref">L213-L245</span></a>）。</li>
+<li>路径匹配是精确比较 <code>request.path == "/ws"</code>，所以
+<code>/ws?x=1</code> 会被判为 404（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L156-L159" target="_blank" rel="noopener">remote.py<span class="line-ref">L156-L159</span></a>）。</li>
+<li>没有 CORS 头；浏览器从其他源直接调 HTTP 接口会受同源策略限制。</li>
+</ul>
+<p>示例：</p>
+<pre class="bash"><code>curl -i http://127.0.0.1:18888/
+curl -i http://127.0.0.1:18888/not-exist</code></pre>
+<hr />
+<h2 id="3-websocket-接口">3. WebSocket 接口</h2>
+<h3 id="31-地址与握手">3.1 地址与握手</h3>
+<ul>
+<li>地址：<code>ws://&lt;host&gt;:18888/ws</code></li>
+<li>前端根据页面协议自动选 <code>ws:</code> / <code>wss:</code>（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/web_content.py#L251-L255" target="_blank" rel="noopener">web_content.py<span class="line-ref">L251-L255</span></a>）。</li>
+<li>入站消息大小上限：<code>4 * 1024 * 1024</code> 字节（4MB），由
+<code>websockets.serve(max_size=...)</code> 设置（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L129-L135" target="_blank" rel="noopener">remote.py<span class="line-ref">L129-L135</span></a>）。该限制只作用于客户端发往服务端的消息。</li>
+</ul>
+<h3 id="32-帧格式与通用约定">3.2 帧格式与通用约定</h3>
+<ul>
+<li>只使用文本帧，内容为单个 JSON 对象。</li>
+<li>统一信封：</li>
+</ul>
+<pre class="json"><code>{ &quot;type&quot;: &quot;&lt;消息类型&gt;&quot;, &quot;data&quot;: &lt;对象或 null&gt; }</code></pre>
+<ul>
+<li>服务端发出的消息一定包含 <code>data</code> 字段，没有负载时为
+<code>null</code>。</li>
+<li>客户端发来的消息 <code>data</code> 可省略，服务端默认按
+<code>{}</code> 处理（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L185-L192" target="_blank" rel="noopener">remote.py<span class="line-ref">L185-L192</span></a>）。</li>
+<li>没有请求 ID、没有序号、没有 ACK；服务端只对 <code>ping</code> 回
+<code>pong</code>，其他入站消息没有直接回执，只能通过后续事件观察结果。</li>
+<li>服务端向<strong>所有</strong>已连接客户端广播同一条消息，不做单播；多标签页会同时收到（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L743-L758" target="_blank" rel="noopener">remote.py<span class="line-ref">L743-L758</span></a>）。</li>
+</ul>
+<h3 id="33-连接建立后的首批消息">3.3 连接建立后的首批消息</h3>
+<p>每个新连接加入连接池后，服务端立即广播两条消息（注意是广播，老客户端也会再收到一次）：</p>
+<ol type="1">
+<li><code>connected</code></li>
+<li><code>commands</code></li>
+</ol>
+<p>随后进入收消息循环。服务端<strong>不回放历史对话</strong>，刷新页面后前端只能拿到会话
+ID 和命令列表，看不到之前的消息。</p>
+<p>代码位置：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L165-L183" target="_blank" rel="noopener">remote.py<span class="line-ref">L165-L183</span></a></p>
+<h3 id="34-客户端--服务端消息清单">3.4 客户端 → 服务端消息清单</h3>
+<table>
+<thead>
+<tr class="header">
+<th><code>type</code></th>
+<th><code>data</code> 字段</th>
+<th>必填</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>user_message</code></td>
+<td><code>content: string</code></td>
+<td>是</td>
+<td>发送用户输入；以 <code>/</code> 开头时走斜杠命令通道</td>
+</tr>
+<tr class="even">
+<td><code>permission_response</code></td>
+<td><code>id: string</code>、<code>response: "allow" / "deny" / "allowAlways"</code></td>
+<td><code>id</code> 是，<code>response</code> 否（缺省按
+<code>deny</code>）</td>
+<td>回复权限请求</td>
+</tr>
+<tr class="odd">
+<td><code>cancel</code></td>
+<td>无</td>
+<td>否</td>
+<td>请求停止当前正在生成的任务</td>
+</tr>
+<tr class="even">
+<td><code>ping</code></td>
+<td>无</td>
+<td>否</td>
+<td>应用层保活，服务端回 <code>pong</code></td>
+</tr>
+<tr class="odd">
+<td><code>ask_user_response</code></td>
+<td><code>id: string</code>、<code>answers: object</code></td>
+<td>-</td>
+<td>前端会发送，但服务端<strong>没有处理分支</strong>，当前被忽略（待确认）</td>
+</tr>
+<tr class="even">
+<td>其他任意值</td>
+<td>-</td>
+<td>-</td>
+<td>忽略</td>
+</tr>
+</tbody>
+</table>
+<h4 id="user_message">user_message</h4>
+<pre class="json"><code>{ &quot;type&quot;: &quot;user_message&quot;, &quot;data&quot;: { &quot;content&quot;: &quot;帮我看看这个报错&quot; } }</code></pre>
+<p>处理流程（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L390-L417" target="_blank" rel="noopener">remote.py<span class="line-ref">L390-L417</span></a>）：</p>
+<ol type="1">
+<li><code>content</code> 先
+<code>strip()</code>；空串直接忽略，不返回任何消息。</li>
+<li>如果服务端当前已有任务在跑（<code>_streaming == true</code>），直接
+<code>return</code>，<strong>静默丢弃</strong>，不返回错误。</li>
+<li>以 <code>/</code> 开头 → 交给
+<code>_handle_slash_command</code>（见第 4 节）。</li>
+<li>其他内容 → 写入会话，启动 Agent，按第 3.5 节的事件流广播。</li>
+</ol>
+<h4 id="permission_response">permission_response</h4>
+<pre class="json"><code>{ &quot;type&quot;: &quot;permission_response&quot;, &quot;data&quot;: { &quot;id&quot;: &quot;perm_1766389200123456789&quot;, &quot;response&quot;: &quot;allow&quot; } }</code></pre>
+<ul>
+<li><code>id</code> 必须与之前 <code>permission_request</code> 下发的
+<code>id</code> 一致。</li>
+<li>字符串到枚举的映射（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L711-L727" target="_blank" rel="noopener">remote.py<span class="line-ref">L711-L727</span></a>）：</li>
+</ul>
+<table>
+<thead>
+<tr class="header">
+<th><code>response</code></th>
+<th>实际行为</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>allow</code></td>
+<td>本次放行</td>
+</tr>
+<tr class="even">
+<td><code>deny</code></td>
+<td>本次拒绝</td>
+</tr>
+<tr class="odd">
+<td><code>allowAlways</code></td>
+<td>放行，并把规则写入本地规则文件、加入会话级放行</td>
+</tr>
+<tr class="even">
+<td>缺省或其他字符串</td>
+<td>一律按 <code>deny</code> 处理</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>id</code> 不存在、已处理过或 Future 已完成 → 静默忽略。</li>
+<li>服务端不会回 ACK；结果通过随后的 <code>tool_result</code>
+体现。</li>
+<li><code>allowAlways</code> 会追加规则到
+<code>&lt;cwd&gt;/.cbwcode/permissions.local.yaml</code>，并立即加入会话放行集合（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L964-L972" target="_blank" rel="noopener">agent.py<span class="line-ref">L964-L972</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/permissions/rules.py#L104-L111" target="_blank" rel="noopener">permissions/rules.py<span class="line-ref">L104-L111</span></a>）。</li>
+</ul>
+<h4 id="cancel">cancel</h4>
+<pre class="json"><code>{ &quot;type&quot;: &quot;cancel&quot;, &quot;data&quot;: {} }</code></pre>
+<ul>
+<li>只做一件事：把 <code>_cancel_event</code> 置位（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L203-L205" target="_blank" rel="noopener">remote.py<span class="line-ref">L203-L205</span></a>）。</li>
+<li>事件循环在收到下一个 Agent 事件时检查到置位并 <code>break</code>（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L418-L422" target="_blank" rel="noopener">remote.py<span class="line-ref">L418-L422</span></a>）。</li>
+<li>不会主动取消底层 LLM 请求，也不会给前端发送「已取消」消息。</li>
+<li><code>except asyncio.CancelledError</code> 分支（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L545-L549" target="_blank" rel="noopener">remote.py<span class="line-ref">L545-L549</span></a>）只在任务被外部取消时才会进入，当前
+remote 代码没有主动 <code>task.cancel()</code>，因此正常使用
+<code>cancel</code> 消息时不会看到
+<code>Operation cancelled</code>。</li>
+<li>断连时也不会自动取消正在跑的任务。</li>
+</ul>
+<h4 id="ping">ping</h4>
+<pre class="json"><code>{ &quot;type&quot;: &quot;ping&quot;, &quot;data&quot;: {} }</code></pre>
+<p>服务端向所有连接广播
+<code>{ "type": "pong", "data": null }</code>（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L207-L209" target="_blank" rel="noopener">remote.py<span class="line-ref">L207-L209</span></a>）。前端每
+10 秒发一次（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/web_content.py#L257-L265" target="_blank" rel="noopener">web_content.py<span class="line-ref">L257-L265</span></a>）。</p>
+<h3 id="35-服务端--客户端消息清单">3.5 服务端 → 客户端消息清单</h3>
+<table>
+<thead>
+<tr class="header">
+<th><code>type</code></th>
+<th><code>data</code> 结构</th>
+<th>下发时机</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>connected</code></td>
+<td><code>{ session: string, cwd: string }</code></td>
+<td>每个新连接建立时广播</td>
+</tr>
+<tr class="even">
+<td><code>commands</code></td>
+<td><code>[{ name: string, description: string }]</code></td>
+<td>每个新连接建立时广播</td>
+</tr>
+<tr class="odd">
+<td><code>stream_text</code></td>
+<td><code>{ text: string }</code></td>
+<td>模型输出文本增量</td>
+</tr>
+<tr class="even">
+<td><code>thinking_text</code></td>
+<td><code>{ text: string }</code></td>
+<td>模型输出思考增量</td>
+</tr>
+<tr class="odd">
+<td><code>stream_end</code></td>
+<td><code>{ text: string }</code></td>
+<td>一段助手文本结束时（累计文本）</td>
+</tr>
+<tr class="even">
+<td><code>tool_use</code></td>
+<td><code>{ toolId, toolName, args }</code></td>
+<td>模型完成一个工具调用参数时</td>
+</tr>
+<tr class="odd">
+<td><code>tool_result</code></td>
+<td><code>{ toolId, toolName, output, isError, elapsed }</code></td>
+<td>工具执行完成时</td>
+</tr>
+<tr class="even">
+<td><code>permission_request</code></td>
+<td><code>{ id, toolName, description }</code></td>
+<td>工具需要人工确认时</td>
+</tr>
+<tr class="odd">
+<td><code>turn_complete</code></td>
+<td><code>{ turn: number }</code></td>
+<td>含工具调用的一轮结束时</td>
+</tr>
+<tr class="even">
+<td><code>loop_complete</code></td>
+<td><code>{ totalTurns: number, elapsed: number }</code></td>
+<td>整个任务结束时</td>
+</tr>
+<tr class="odd">
+<td><code>usage</code></td>
+<td><code>{ inputTokens: number, outputTokens: number }</code></td>
+<td>每轮 LLM 响应结束后</td>
+</tr>
+<tr class="even">
+<td><code>error</code></td>
+<td><code>{ message: string }</code></td>
+<td>运行异常、命令错误等</td>
+</tr>
+<tr class="odd">
+<td><code>compact</code></td>
+<td><code>{ message: string }</code></td>
+<td>自动上下文压缩发生时</td>
+</tr>
+<tr class="even">
+<td><code>retry</code></td>
+<td><code>{ reason: string, waitMs: number }</code></td>
+<td>max_tokens 升级/恢复重试时</td>
+</tr>
+<tr class="odd">
+<td><code>system</code></td>
+<td><code>{ message: string }</code></td>
+<td>命令输出、Hook 通知等</td>
+</tr>
+<tr class="even">
+<td><code>clear</code></td>
+<td><code>null</code></td>
+<td>执行 <code>/clear</code> 后</td>
+</tr>
+<tr class="odd">
+<td><code>command_done</code></td>
+<td><code>null</code></td>
+<td>斜杠命令处理结束</td>
+</tr>
+<tr class="even">
+<td><code>pong</code></td>
+<td><code>null</code></td>
+<td>收到 <code>ping</code> 后</td>
+</tr>
+</tbody>
+</table>
+<p>各字段含义、时序和示例见配套文档 <a
+href="frontend-data.html">前端接收数据文档</a>。</p>
+<h4 id="字段与代码位置速查">字段与代码位置速查</h4>
+<ul>
+<li><code>connected</code> / <code>commands</code>：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L165-L183" target="_blank" rel="noopener">remote.py<span class="line-ref">L165-L183</span></a></li>
+<li><code>stream_text</code>：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L423-L428" target="_blank" rel="noopener">remote.py<span class="line-ref">L423-L428</span></a></li>
+<li><code>thinking_text</code>：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L430-L434" target="_blank" rel="noopener">remote.py<span class="line-ref">L430-L434</span></a></li>
+<li><code>tool_use</code>：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L436-L444" target="_blank" rel="noopener">remote.py<span class="line-ref">L436-L444</span></a></li>
+<li><code>stream_end</code> + <code>tool_result</code>：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L446-L463" target="_blank" rel="noopener">remote.py<span class="line-ref">L446-L463</span></a></li>
+<li><code>permission_request</code>：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L465-L476" target="_blank" rel="noopener">remote.py<span class="line-ref">L465-L476</span></a></li>
+<li><code>turn_complete</code>：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L478-L488" target="_blank" rel="noopener">remote.py<span class="line-ref">L478-L488</span></a></li>
+<li><code>loop_complete</code>：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L490-L504" target="_blank" rel="noopener">remote.py<span class="line-ref">L490-L504</span></a></li>
+<li><code>usage</code>：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L506-L513" target="_blank" rel="noopener">remote.py<span class="line-ref">L506-L513</span></a></li>
+<li><code>error</code>：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L515-L519" target="_blank" rel="noopener">remote.py<span class="line-ref">L515-L519</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L550-L555" target="_blank" rel="noopener">remote.py<span class="line-ref">L550-L555</span></a></li>
+<li><code>compact</code>：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L521-L525" target="_blank" rel="noopener">remote.py<span class="line-ref">L521-L525</span></a></li>
+<li><code>retry</code>：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L527-L534" target="_blank" rel="noopener">remote.py<span class="line-ref">L527-L534</span></a></li>
+<li>Hook 转成 <code>system</code>：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L536-L543" target="_blank" rel="noopener">remote.py<span class="line-ref">L536-L543</span></a></li>
+<li><code>clear</code> / <code>command_done</code>：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L588-L618" target="_blank" rel="noopener">remote.py<span class="line-ref">L588-L618</span></a></li>
+</ul>
+<p>事件源头是 <code>Agent.run()</code> 产出的 dataclass，定义见 <a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L62-L158" target="_blank" rel="noopener">agent.py<span class="line-ref">L62-L158</span></a>。</p>
+<h3 id="36-消息顺序概览">3.6 消息顺序概览</h3>
+<p>纯文本回答：</p>
+<pre class="text"><code>stream_text* → usage → stream_end → loop_complete</code></pre>
+<p>含工具调用的一轮：</p>
+<pre class="text"><code>stream_text* → tool_use* → usage → stream_end? → tool_result* → turn_complete</code></pre>
+<p>（<code>stream_end?</code>
+表示仅当本轮有文本缓冲时才发送；之后可能继续下一轮
+<code>stream_text</code>，直到最终 <code>loop_complete</code>。）</p>
+<p>需要人工确认时，<code>permission_request</code>
+出现在该工具执行前；在收到 <code>permission_response</code>
+之前不会产生它的 <code>tool_result</code>。完整时序与示例见 <a
+href="frontend-data.html">前端接收数据文档</a>。</p>
+<hr />
+<h2 id="4-斜杠命令通道">4. 斜杠命令通道</h2>
+<p><code>user_message</code> 的 <code>content</code> 以 <code>/</code>
+开头时不会发给模型，而是进入命令通道（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L395-L398" target="_blank" rel="noopener">remote.py<span class="line-ref">L395-L398</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L564-L630" target="_blank" rel="noopener">remote.py<span class="line-ref">L564-L630</span></a>）。</p>
+<h3 id="41-解析规则">4.1 解析规则</h3>
+<p><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/commands/parser.py#L7-L17" target="_blank" rel="noopener">parser.py<span class="line-ref">L7-L17</span></a>：</p>
+<ul>
+<li>去掉首尾空白，必须以 <code>/</code> 开头。</li>
+<li>第一个空格前是命令名，统一转小写；其余部分是
+<code>args</code>（保留原大小写）。</li>
+<li>只有 <code>/</code>（命令名为空）时，函数返回
+<code>("", "", True)</code>，远端处理函数直接
+<code>return</code>，<strong>不会发送
+<code>command_done</code></strong>，前端会一直停留在「发送中」状态（见第
+7 节）。</li>
+</ul>
+<h3 id="42-分发结果">4.2 分发结果</h3>
+<table>
+<thead>
+<tr class="header">
+<th>情况</th>
+<th>服务端下发</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>命令不存在</td>
+<td><code>error</code>（<code>Unknown command: /&lt;name&gt; — type /help to see available commands</code>）+
+<code>command_done</code></td>
+</tr>
+<tr class="even">
+<td>命令需要参数但未提供（<code>arg_prompt</code> 非空）</td>
+<td><code>system</code>（<code>arg_prompt</code> 文本）+
+<code>command_done</code></td>
+</tr>
+<tr class="odd">
+<td><code>LOCAL</code> 命令</td>
+<td>执行 handler；handler 通过 <code>add_system_message</code> 产生的
+<code>system</code> 消息 + <code>command_done</code></td>
+</tr>
+<tr class="even">
+<td><code>LOCAL_UI</code> 且命令名 <code>clear</code></td>
+<td>重建会话、清理激活的 Skill、广播 <code>clear</code> +
+<code>command_done</code></td>
+</tr>
+<tr class="odd">
+<td><code>LOCAL_UI</code> 且命令名 <code>compact</code></td>
+<td>该分支在 remote 中存在，但内置 <code>/compact</code> 注册类型是
+<code>LOCAL</code>，实际不会走到这里（待确认是否为预留）</td>
+</tr>
+<tr class="even">
+<td>其他 <code>LOCAL_UI</code> 命令</td>
+<td><code>system</code>（<code>/&lt;name&gt; is not fully supported in remote mode.</code>）+
+<code>command_done</code></td>
+</tr>
+<tr class="odd">
+<td><code>PROMPT</code> 命令</td>
+<td>执行 handler 注入 prompt；成功时<strong>没有</strong>
+<code>command_done</code>，异常时 <code>error</code> +
+<code>command_done</code></td>
+</tr>
+<tr class="even">
+<td>handler 抛异常</td>
+<td><code>error</code>（<code>Command error: &lt;exc&gt;</code>）+
+<code>command_done</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>LOCAL</code> handler 的 <code>system</code> 消息通过
+<code>asyncio.ensure_future</code> 异步广播，代码没有在 handler 内
+<code>await</code>，因此 <code>system</code> 与
+<code>command_done</code> 的先后顺序不保证（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L680-L685" target="_blank" rel="noopener">remote.py<span class="line-ref">L680-L685</span></a>）。</p>
+<h3 id="43-内置命令类型">4.3 内置命令类型</h3>
+<p>当前 <code>register_all_commands</code> 注册的命令（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/commands/handlers/__init__.py#L18-L46" target="_blank" rel="noopener">handlers/__init__.py<span class="line-ref">L18-L46</span></a>）：</p>
+<table>
+<thead>
+<tr class="header">
+<th>命令</th>
+<th>类型</th>
+<th>在 remote 中的处理</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>/help</code></td>
+<td>LOCAL</td>
+<td>正常，输出 <code>system</code></td>
+</tr>
+<tr class="even">
+<td><code>/compact</code></td>
+<td>LOCAL</td>
+<td>正常，但要求累计 input token ≥ 5000，否则返回「无需压缩」</td>
+</tr>
+<tr class="odd">
+<td><code>/clear</code></td>
+<td>LOCAL_UI</td>
+<td>特殊处理，广播 <code>clear</code></td>
+</tr>
+<tr class="even">
+<td><code>/plan</code></td>
+<td>LOCAL_UI</td>
+<td>不支持，返回提示</td>
+</tr>
+<tr class="odd">
+<td><code>/session</code></td>
+<td>LOCAL</td>
+<td>正常</td>
+</tr>
+<tr class="even">
+<td><code>/mcp</code></td>
+<td>LOCAL</td>
+<td>正常</td>
+</tr>
+<tr class="odd">
+<td><code>/memory</code></td>
+<td>LOCAL</td>
+<td>正常</td>
+</tr>
+<tr class="even">
+<td><code>/permission</code></td>
+<td>LOCAL</td>
+<td>正常</td>
+</tr>
+<tr class="odd">
+<td><code>/sandbox</code></td>
+<td>LOCAL</td>
+<td>正常</td>
+</tr>
+<tr class="even">
+<td><code>/rewind</code></td>
+<td>LOCAL</td>
+<td>正常</td>
+</tr>
+<tr class="odd">
+<td><code>/status</code></td>
+<td>LOCAL</td>
+<td>正常</td>
+</tr>
+<tr class="even">
+<td><code>/skill</code></td>
+<td>LOCAL</td>
+<td>正常</td>
+</tr>
+</tbody>
+</table>
+<p><code>/compact</code> 的 5000 token 阈值实现在 <a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/commands/handlers/compact.py#L7-L34" target="_blank" rel="noopener">compact.py<span class="line-ref">L7-L34</span></a>，token
+数取
+<code>agent.total_input_tokens</code>（累计值），不是当前上下文剩余量。</p>
+<hr />
+<h2 id="5-错误处理与异常">5. 错误处理与异常</h2>
+<h3 id="51-没有数字错误码">5.1 没有数字错误码</h3>
+<p>应用层<strong>没有定义错误码</strong>。所有业务错误统一是
+<code>type: "error"</code>，<code>data.message</code>
+为自由文本；前端的处理是按文本直接展示。因此调用方不能依赖稳定的错误码，只能做字符串匹配或展示。</p>
+<h3 id="52-常见错误场景">5.2 常见错误场景</h3>
+<table>
+<thead>
+<tr class="header">
+<th>场景</th>
+<th>消息类型</th>
+<th><code>message</code> 内容</th>
+<th>代码位置</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>未知斜杠命令</td>
+<td><code>error</code> + <code>command_done</code></td>
+<td><code>Unknown command: /&lt;name&gt; — type /help to see available commands</code></td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L570-L577" target="_blank" rel="noopener">remote.py<span class="line-ref">L570-L577</span></a></td>
+</tr>
+<tr class="even">
+<td>命令缺少参数</td>
+<td><code>system</code> + <code>command_done</code></td>
+<td>命令自身的 <code>arg_prompt</code></td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L579-L586" target="_blank" rel="noopener">remote.py<span class="line-ref">L579-L586</span></a></td>
+</tr>
+<tr class="odd">
+<td>命令 handler 异常</td>
+<td><code>error</code> + <code>command_done</code></td>
+<td><code>Command error: &lt;异常文本&gt;</code></td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L588-L598" target="_blank" rel="noopener">remote.py<span class="line-ref">L588-L598</span></a></td>
+</tr>
+<tr class="even">
+<td>不支持的 UI 命令</td>
+<td><code>system</code> + <code>command_done</code></td>
+<td><code>/&lt;name&gt; is not fully supported in remote mode.</code></td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L600-L618" target="_blank" rel="noopener">remote.py<span class="line-ref">L600-L618</span></a></td>
+</tr>
+<tr class="odd">
+<td>Agent 运行异常</td>
+<td><code>error</code></td>
+<td><code>str(exc)</code>，同时 <code>log.exception</code> 写入日志</td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L550-L555" target="_blank" rel="noopener">remote.py<span class="line-ref">L550-L555</span></a></td>
+</tr>
+<tr class="even">
+<td>任务取消（外部取消时）</td>
+<td><code>error</code></td>
+<td><code>Operation cancelled</code></td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L545-L549" target="_blank" rel="noopener">remote.py<span class="line-ref">L545-L549</span></a></td>
+</tr>
+<tr class="odd">
+<td>上下文压缩失败</td>
+<td><code>error</code></td>
+<td>压缩模块返回的错误文本</td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L564-L565" target="_blank" rel="noopener">agent.py<span class="line-ref">L564-L565</span></a></td>
+</tr>
+<tr class="even">
+<td>达到最大迭代次数</td>
+<td><code>error</code></td>
+<td><code>Agent reached maximum iterations (&lt;N&gt;)</code></td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L471-L475" target="_blank" rel="noopener">agent.py<span class="line-ref">L471-L475</span></a></td>
+</tr>
+<tr class="odd">
+<td>工具被权限拒绝</td>
+<td><code>tool_result</code>（<code>isError: true</code>）</td>
+<td><code>Permission denied: &lt;reason&gt;</code> 或用户拒绝文案</td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L934-L962" target="_blank" rel="noopener">agent.py<span class="line-ref">L934-L962</span></a></td>
+</tr>
+<tr class="even">
+<td>Hook 拒绝工具</td>
+<td><code>tool_result</code>（<code>isError: true</code>）</td>
+<td><code>Hook rejected: &lt;reason&gt;</code></td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L920-L928" target="_blank" rel="noopener">agent.py<span class="line-ref">L920-L928</span></a></td>
+</tr>
+<tr class="odd">
+<td>工具参数校验失败</td>
+<td><code>tool_result</code>（<code>isError: true</code>）</td>
+<td><code>Parameter validation error: &lt;...&gt;</code></td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L974-L984" target="_blank" rel="noopener">agent.py<span class="line-ref">L974-L984</span></a></td>
+</tr>
+<tr class="even">
+<td>工具执行抛异常</td>
+<td><code>tool_result</code>（<code>isError: true</code>）</td>
+<td><code>Tool execution error: &lt;...&gt;</code></td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L981-L984" target="_blank" rel="noopener">agent.py<span class="line-ref">L981-L984</span></a></td>
+</tr>
+<tr class="odd">
+<td>未知工具名</td>
+<td><code>tool_result</code>（<code>isError: true</code>）</td>
+<td><code>Error: unknown tool '&lt;name&gt;'</code></td>
+<td><a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L894-L901" target="_blank" rel="noopener">agent.py<span class="line-ref">L894-L901</span></a></td>
+</tr>
+</tbody>
+</table>
+<p>注意：remote 模式没有设置 <code>max_iterations</code>（默认 0 =
+不限制），所以「最大迭代次数」错误实际不会出现。</p>
+<h3 id="53-http-错误">5.3 HTTP 错误</h3>
+<table>
+<thead>
+<tr class="header">
+<th>状态码</th>
+<th>触发条件</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>200</code></td>
+<td>路径为 <code>/</code></td>
+</tr>
+<tr class="even">
+<td><code>404</code></td>
+<td>路径不是 <code>/</code>、也不是 <code>/ws</code>；或
+<code>/ws</code> 带查询串</td>
+</tr>
+<tr class="odd">
+<td><code>101</code></td>
+<td><code>/ws</code> 正常升级</td>
+</tr>
+</tbody>
+</table>
+<p>没有 4xx JSON 错误体、没有 5xx 业务错误。</p>
+<h3 id="54-websocket-断开与关闭码">5.4 WebSocket 断开与关闭码</h3>
+<ul>
+<li>代码只捕获
+<code>websockets.ConnectionClosed</code>，不做自定义关闭码或错误帧（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L211-L214" target="_blank" rel="noopener">remote.py<span class="line-ref">L211-L214</span></a>）。</li>
+<li>入站消息超过 4MB 时由 <code>websockets</code>
+库按协议处理，代码没有自定义提示；具体关闭码/异常类型以安装的
+<code>websockets</code> 版本为准（<strong>待确认</strong>）。</li>
+<li>入站 JSON 解析失败：静默 <code>continue</code>，连接保持（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L185-L189" target="_blank" rel="noopener">remote.py<span class="line-ref">L185-L189</span></a>）。</li>
+<li>入站 JSON 是合法 JSON 但不是对象（如
+<code>[]</code>、<code>"x"</code>），或
+<code>data</code>/<code>content</code>
+类型不符合预期时，<code>.get()</code> / <code>.strip()</code> 会抛
+<code>AttributeError</code>。该异常不在内层捕获范围内，会从连接处理函数抛出；实际断开行为由
+<code>websockets</code> 库决定（<strong>待确认</strong>）。</li>
+</ul>
+<h3 id="55-已知会卡住的场景">5.5 已知会「卡住」的场景</h3>
+<ol type="1">
+<li><strong>权限请求无人应答</strong>：<code>Agent</code> 在
+<code>await future</code> 上无限等待，没有超时（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L943-L953" target="_blank" rel="noopener">agent.py<span class="line-ref">L943-L953</span></a>）。若前端在弹窗出现后关闭页面，没有代码清理
+<code>_pending_perms</code> 或 Future，<code>_streaming</code> 会一直为
+<code>true</code>，后续 <code>user_message</code>
+全部被静默丢弃。只能重启服务。</li>
+<li><strong>只发送
+<code>/</code></strong>：命令名为空，服务端直接返回，不发送
+<code>command_done</code>（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L564-L568" target="_blank" rel="noopener">remote.py<span class="line-ref">L564-L568</span></a>），前端会一直禁用输入框。</li>
+<li><strong><code>PROMPT</code> 命令成功执行</strong>：没有
+<code>command_done</code>（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L620-L630" target="_blank" rel="noopener">remote.py<span class="line-ref">L620-L630</span></a>），前端同样会停留在发送中。当前内置命令里没有
+<code>PROMPT</code> 类型，暂不会触发。</li>
+</ol>
+<hr />
+<h2 id="6-并发状态与限制">6. 并发、状态与限制</h2>
+<table>
+<thead>
+<tr class="header">
+<th>项目</th>
+<th>实际行为</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>会话数量</td>
+<td>进程内一个 session、一个 Agent、一个
+ConversationManager，所有客户端共享</td>
+</tr>
+<tr class="even">
+<td>并行请求</td>
+<td>同一时刻只处理一个
+<code>user_message</code>；期间的新消息静默丢弃</td>
+</tr>
+<tr class="odd">
+<td>广播</td>
+<td>所有出站消息发给全部连接，不区分来源</td>
+</tr>
+<tr class="even">
+<td>历史回放</td>
+<td>不支持，新连接只能收到 <code>connected</code> 和
+<code>commands</code></td>
+</tr>
+<tr class="odd">
+<td>会话切换</td>
+<td>无接口；<code>/clear</code>
+只是重建会话对象，<code>session_id</code> 不变</td>
+</tr>
+<tr class="even">
+<td>会话持久化</td>
+<td>remote 模式创建了 <code>Session</code> 对象，但构造
+<code>Agent</code> / <code>ConversationManager</code> 时没有传入
+session，未看到把对话追加到 session
+文件的逻辑（<strong>待确认</strong>）</td>
+</tr>
+<tr class="odd">
+<td>断线重连</td>
+<td>前端每 3 秒自动重连，但服务端不做状态恢复</td>
+</tr>
+<tr class="even">
+<td>出站大小</td>
+<td>代码未限制；<code>tool_result.output</code>
+是工具的原始输出，可能很大（前端展示时截断到 5000 字符）</td>
+</tr>
+<tr class="odd">
+<td>监听范围</td>
+<td>固定 <code>0.0.0.0:18888</code>，无 CLI 覆盖</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="7-已知差异与待确认">7. 已知差异与待确认</h2>
+<p>以下均为代码与前端/README
+不一致、或当前实现不完整的地方，使用前请确认：</p>
+<ol type="1">
+<li><p><strong><code>ask_user</code> / <code>ask_user_response</code>
+未打通（待确认）</strong> 前端处理 <code>ask_user</code> 并会发送
+<code>ask_user_response</code>（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/web_content.py#L362-L368" target="_blank" rel="noopener">web_content.py<span class="line-ref">L362-L368</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/web_content.py#L647-L668" target="_blank" rel="noopener">web_content.py<span class="line-ref">L647-L668</span></a>），但
+<code>remote.py</code> 既不下发 <code>ask_user</code>，也没有处理
+<code>ask_user_response</code> 的分支；同时 remote 模式没有注册
+<code>AskUserQuestion</code> 工具。因此该交互目前不可用。</p></li>
+<li><p><strong><code>replay_user</code> / <code>replay_assistant</code>
+未实现（待确认）</strong> 前端有对应渲染分支（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/web_content.py#L308-L316" target="_blank" rel="noopener">web_content.py<span class="line-ref">L308-L316</span></a>），但后端没有任何地方发送这两种消息，也没有历史回放接口。</p></li>
+<li><p><strong><code>cancel</code> 不是真正的取消</strong>
+只置位标志并在下一个事件到达时退出转发循环，底层 LLM
+请求与工具任务不会被取消，也不会回执。</p></li>
+<li><p><strong>权限等待没有超时</strong> 前端断开后权限 Future
+永远不完成，服务会卡在 <code>_streaming</code>，见 5.5。</p></li>
+<li><p><strong><code>retry.waitMs</code> 恒为 0</strong>
+<code>RetryEvent.wait</code> 默认
+<code>0.0</code>，<code>agent.py</code> 两处构造都没有传
+<code>wait</code>（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L619-L632" target="_blank" rel="noopener">agent.py<span class="line-ref">L619-L632</span></a>），所以
+<code>waitMs</code> 目前始终是 <code>0</code>。</p></li>
+<li><p><strong><code>/compact</code> 的 <code>LOCAL_UI</code>
+分支不可达</strong> 内置 <code>/compact</code> 注册为
+<code>LOCAL</code>，走 handler；<code>_handle_compact()</code>
+只会在命令类型为 <code>LOCAL_UI</code> 时调用，当前注册表不会触发（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L600-L618" target="_blank" rel="noopener">remote.py<span class="line-ref">L600-L618</span></a>）。</p></li>
+<li><p><strong>监听地址/端口不可配置</strong> <code>RemoteServer</code>
+支持 <code>addr</code>/<code>port</code> 参数，但
+<code>__main__.py</code> 构造时没有传入，也没有对应 CLI 参数（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L65-L83" target="_blank" rel="noopener">remote.py<span class="line-ref">L65-L83</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/__main__.py#L84-L94" target="_blank" rel="noopener">__main__.py<span class="line-ref">L84-L94</span></a>）。</p></li>
+<li><p><strong>README 的配置文件位置与代码不一致</strong> README
+要求在项目根目录创建 <code>config.yaml</code>；代码只读取
+<code>~/.cbwcode/config.yaml</code>、<code>&lt;cwd&gt;/.cbwcode/config.yaml</code>、<code>&lt;cwd&gt;/.cbwcode/config.local.yaml</code>。以代码为准。</p></li>
+<li><p><strong>remote 模式忽略权限模式配置</strong> 固定
+<code>DEFAULT</code>，<code>--mode</code>、<code>permission_mode</code>
+均不生效；也没有启用 OS 沙箱（构造 <code>PermissionChecker</code>
+时未设置 <code>sandbox_enabled</code>）。</p></li>
+<li><p><strong><code>system</code> 与 <code>command_done</code>
+的顺序不保证</strong> 命令 handler 的 <code>add_system_message</code>
+是异步调度，详见 4.2。</p></li>
+<li><p><strong>MCP 工具名前缀不一致（待确认）</strong> 实际注册名是
+<code>mcp_&lt;server&gt;_&lt;tool&gt;</code>（单下划线，<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/mcp/tool_wrapper.py#L81-L81" target="_blank" rel="noopener">mcp/tool_wrapper.py<span class="line-ref">L81-L81</span></a>）；而
+<code>_init_mcp</code> 构建指令时按
+<code>mcp__&lt;server&gt;__</code>（双下划线）筛选工具名（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L370-L378" target="_blank" rel="noopener">remote.py<span class="line-ref">L370-L378</span></a>）。两者不一致，结果是当
+MCP 服务器没有提供 instructions
+时，自动生成的工具清单为空。是否属于缺陷待确认。</p></li>
+</ol>
+</main>
+</body>
+</html>

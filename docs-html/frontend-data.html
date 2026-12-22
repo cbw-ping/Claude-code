@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-CN" xml:lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>CBWCode 前端接收数据文档</title>
+  <style>
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header class="topnav">
+  <a class="brand" href="index.html">CBWCode <span>Docs</span></a>
+  <a href="backend-api.html">后端接口文档</a>
+  <a href="frontend-data.html">前端接收数据文档</a>
+  <a href="index.html">文档首页</a>
+</header>
+<main>
+<header id="title-block-header">
+<h1 class="title">CBWCode 前端接收数据文档</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#cbwcode-前端接收数据文档remote-web-ui"
+id="toc-cbwcode-前端接收数据文档remote-web-ui">CBWCode
+前端接收数据文档（Remote Web UI）</a>
+<ul>
+<li><a href="#1-数据通道与通用结构" id="toc-1-数据通道与通用结构">1.
+数据通道与通用结构</a>
+<ul>
+<li><a href="#11-连接" id="toc-11-连接">1.1 连接</a></li>
+<li><a href="#12-连接与重连时会发生什么"
+id="toc-12-连接与重连时会发生什么">1.2 连接与重连时会发生什么</a></li>
+</ul></li>
+<li><a href="#2-消息类型总表" id="toc-2-消息类型总表">2.
+消息类型总表</a></li>
+<li><a href="#3-逐条说明" id="toc-3-逐条说明">3. 逐条说明</a>
+<ul>
+<li><a href="#31-connected" id="toc-31-connected">3.1
+<code>connected</code></a></li>
+<li><a href="#32-commands" id="toc-32-commands">3.2
+<code>commands</code></a></li>
+<li><a href="#33-stream_text" id="toc-33-stream_text">3.3
+<code>stream_text</code></a></li>
+<li><a href="#34-thinking_text" id="toc-34-thinking_text">3.4
+<code>thinking_text</code></a></li>
+<li><a href="#35-stream_end" id="toc-35-stream_end">3.5
+<code>stream_end</code></a></li>
+<li><a href="#36-tool_use" id="toc-36-tool_use">3.6
+<code>tool_use</code></a></li>
+<li><a href="#37-tool_result" id="toc-37-tool_result">3.7
+<code>tool_result</code></a></li>
+<li><a href="#38-permission_request" id="toc-38-permission_request">3.8
+<code>permission_request</code></a></li>
+<li><a href="#39-turn_complete" id="toc-39-turn_complete">3.9
+<code>turn_complete</code></a></li>
+<li><a href="#310-loop_complete" id="toc-310-loop_complete">3.10
+<code>loop_complete</code></a></li>
+<li><a href="#311-usage" id="toc-311-usage">3.11
+<code>usage</code></a></li>
+<li><a href="#312-system" id="toc-312-system">3.12
+<code>system</code></a></li>
+<li><a href="#313-error" id="toc-313-error">3.13
+<code>error</code></a></li>
+<li><a href="#314-compact" id="toc-314-compact">3.14
+<code>compact</code></a></li>
+<li><a href="#315-retry" id="toc-315-retry">3.15
+<code>retry</code></a></li>
+<li><a href="#316-clear" id="toc-316-clear">3.16
+<code>clear</code></a></li>
+<li><a href="#317-command_done" id="toc-317-command_done">3.17
+<code>command_done</code></a></li>
+<li><a href="#318-pong" id="toc-318-pong">3.18
+<code>pong</code></a></li>
+</ul></li>
+<li><a href="#4-时序与流式事件" id="toc-4-时序与流式事件">4.
+时序与流式事件</a>
+<ul>
+<li><a href="#41-纯文本回答" id="toc-41-纯文本回答">4.1
+纯文本回答</a></li>
+<li><a href="#42-含工具调用的一轮" id="toc-42-含工具调用的一轮">4.2
+含工具调用的一轮</a></li>
+<li><a href="#43-需要权限确认" id="toc-43-需要权限确认">4.3
+需要权限确认</a></li>
+<li><a href="#44-压缩与重试" id="toc-44-压缩与重试">4.4
+压缩与重试</a></li>
+<li><a href="#45-完整示例ndjson" id="toc-45-完整示例ndjson">4.5
+完整示例（NDJSON）</a></li>
+</ul></li>
+<li><a href="#5-字段语义与单位" id="toc-5-字段语义与单位">5.
+字段语义与单位</a></li>
+<li><a href="#6-前端已实现后端未下发的类型"
+id="toc-6-前端已实现后端未下发的类型">6.
+前端已实现、后端未下发的类型</a></li>
+<li><a href="#7-待确认清单" id="toc-7-待确认清单">7. 待确认清单</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="cbwcode-前端接收数据文档remote-web-ui">CBWCode
+前端接收数据文档（Remote Web UI）</h1>
+<blockquote>
+<p>代码基线：<code>abf0ac2</code> 整理日期：2026-12-22 读者：维护 Remote
+Web UI 的前端开发者
+数据来源：<code>ws://&lt;host&gt;:18888/ws</code>。接口清单与启动方式见
+<a
+href="backend-api.html">后端接口文档</a>。</p>
+</blockquote>
+<p>本文只描述<strong>后端下发给前端的数据</strong>，以及这些数据出现的时机。所有结构以
+<code>remote.py</code> 中实际 <code>json.dumps</code>
+的内容为准；示例中的具体文本、ID、数值均为示意。</p>
+<hr />
+<h2 id="1-数据通道与通用结构">1. 数据通道与通用结构</h2>
+<h3 id="11-连接">1.1 连接</h3>
+<pre class="js"><code>const proto = location.protocol === &#39;https:&#39; ? &#39;wss:&#39; : &#39;ws:&#39;;
+const ws = new WebSocket(proto + &#39;//&#39; + location.host + &#39;/ws&#39;);</code></pre>
+<ul>
+<li>只使用文本帧，内容是单个 JSON 对象。</li>
+<li>统一信封：</li>
+</ul>
+<pre class="json"><code>{
+  &quot;type&quot;: &quot;stream_text&quot;,
+  &quot;data&quot;: { &quot;text&quot;: &quot;...&quot; }
+}</code></pre>
+<ul>
+<li><code>data</code> 一定存在；无负载时为 <code>null</code>。</li>
+<li>没有消息序号、没有时间戳、没有请求 ID；只有
+<code>permission_request</code> 带业务 ID。</li>
+<li>服务端会把同一条消息广播给所有连接，多标签页会同时收到。</li>
+<li>连接建立后不会收到历史消息回放。</li>
+</ul>
+<h3 id="12-连接与重连时会发生什么">1.2 连接与重连时会发生什么</h3>
+<ol type="1">
+<li>连接建立，服务端把该连接加入连接池。</li>
+<li>服务端广播 <code>connected</code>。</li>
+<li>服务端广播 <code>commands</code>。</li>
+<li>之后进入事件流。</li>
+</ol>
+<p>前端每 3 秒自动重连一次（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/web_content.py#L267-L271" target="_blank" rel="noopener">web_content.py<span class="line-ref">L267-L271</span></a>）。重连只恢复连接，不恢复对话，也不会重发之前的消息。</p>
+<p>每当有新客户端接入，所有已有客户端都会再次收到 <code>connected</code>
+和 <code>commands</code>；前端用 <code>connectedOnce</code>
+只展示一次会话信息（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/web_content.py#L281-L292" target="_blank" rel="noopener">web_content.py<span class="line-ref">L281-L292</span></a>）。</p>
+<hr />
+<h2 id="2-消息类型总表">2. 消息类型总表</h2>
+<table>
+<thead>
+<tr class="header">
+<th><code>type</code></th>
+<th><code>data</code></th>
+<th>一句话说明</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>connected</code></td>
+<td><code>{session, cwd}</code></td>
+<td>连接建立，返回会话与工作目录</td>
+</tr>
+<tr class="even">
+<td><code>commands</code></td>
+<td><code>[{name, description}]</code></td>
+<td>可用的斜杠命令列表</td>
+</tr>
+<tr class="odd">
+<td><code>stream_text</code></td>
+<td><code>{text}</code></td>
+<td>助手正文增量（流式）</td>
+</tr>
+<tr class="even">
+<td><code>thinking_text</code></td>
+<td><code>{text}</code></td>
+<td>思考过程增量（流式）</td>
+</tr>
+<tr class="odd">
+<td><code>stream_end</code></td>
+<td><code>{text}</code></td>
+<td>当前这段助手文本结束，附带累计文本</td>
+</tr>
+<tr class="even">
+<td><code>tool_use</code></td>
+<td><code>{toolId, toolName, args}</code></td>
+<td>模型发起工具调用</td>
+</tr>
+<tr class="odd">
+<td><code>tool_result</code></td>
+<td><code>{toolId, toolName, output, isError, elapsed}</code></td>
+<td>工具执行完成</td>
+</tr>
+<tr class="even">
+<td><code>permission_request</code></td>
+<td><code>{id, toolName, description}</code></td>
+<td>需要用户确认权限</td>
+</tr>
+<tr class="odd">
+<td><code>turn_complete</code></td>
+<td><code>{turn}</code></td>
+<td>含工具调用的一轮结束</td>
+</tr>
+<tr class="even">
+<td><code>loop_complete</code></td>
+<td><code>{totalTurns, elapsed}</code></td>
+<td>整个任务结束</td>
+</tr>
+<tr class="odd">
+<td><code>usage</code></td>
+<td><code>{inputTokens, outputTokens}</code></td>
+<td>累计 token 用量</td>
+</tr>
+<tr class="even">
+<td><code>system</code></td>
+<td><code>{message}</code></td>
+<td>系统/命令/Hook 提示</td>
+</tr>
+<tr class="odd">
+<td><code>error</code></td>
+<td><code>{message}</code></td>
+<td>错误文本</td>
+</tr>
+<tr class="even">
+<td><code>compact</code></td>
+<td><code>{message}</code></td>
+<td>上下文压缩提示</td>
+</tr>
+<tr class="odd">
+<td><code>retry</code></td>
+<td><code>{reason, waitMs}</code></td>
+<td>重试提示</td>
+</tr>
+<tr class="even">
+<td><code>clear</code></td>
+<td><code>null</code></td>
+<td>清空对话</td>
+</tr>
+<tr class="odd">
+<td><code>command_done</code></td>
+<td><code>null</code></td>
+<td>斜杠命令处理结束</td>
+</tr>
+<tr class="even">
+<td><code>pong</code></td>
+<td><code>null</code></td>
+<td>对 <code>ping</code> 的响应</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="3-逐条说明">3. 逐条说明</h2>
+<h3 id="31-connected">3.1 <code>connected</code></h3>
+<p><strong>时机</strong>：每个 WebSocket
+连接建立后立即广播（包括老连接也会再收到）。</p>
+<p><strong>结构</strong>：</p>
+<table>
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>session</code></td>
+<td>string</td>
+<td>服务端进程启动时生成的会话 ID，格式形如
+<code>session_20261222_174300_a1b2</code></td>
+</tr>
+<tr class="even">
+<td><code>cwd</code></td>
+<td>string</td>
+<td>服务端进程的工作目录（<code>os.getcwd()</code>），不是浏览器所在机器</td>
+</tr>
+</tbody>
+</table>
+<pre class="json"><code>{
+  &quot;type&quot;: &quot;connected&quot;,
+  &quot;data&quot;: {
+    &quot;session&quot;: &quot;session_20261222_174300_a1b2&quot;,
+    &quot;cwd&quot;: &quot;/home/user/project&quot;
+  }
+}</code></pre>
+<p>代码：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L169-L176" target="_blank" rel="noopener">remote.py<span class="line-ref">L169-L176</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/memory/session.py#L390-L393" target="_blank" rel="noopener">memory/session.py<span class="line-ref">L390-L393</span></a></p>
+<h3 id="32-commands">3.2 <code>commands</code></h3>
+<p><strong>时机</strong>：连接建立后紧接 <code>connected</code>
+广播。</p>
+<p><strong>结构</strong>：数组，每项：</p>
+<table>
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>name</code></td>
+<td>string</td>
+<td>命令名，不含 <code>/</code>，如 <code>clear</code></td>
+</tr>
+<tr class="even">
+<td><code>description</code></td>
+<td>string</td>
+<td>命令描述，可能是中文</td>
+</tr>
+</tbody>
+</table>
+<pre class="json"><code>{
+  &quot;type&quot;: &quot;commands&quot;,
+  &quot;data&quot;: [
+    { &quot;name&quot;: &quot;help&quot;, &quot;description&quot;: &quot;显示帮助信息&quot; },
+    { &quot;name&quot;: &quot;compact&quot;, &quot;description&quot;: &quot;压缩上下文&quot; },
+    { &quot;name&quot;: &quot;clear&quot;, &quot;description&quot;: &quot;清空当前对话&quot; }
+  ]
+}</code></pre>
+<ul>
+<li>只包含未标记 <code>hidden</code> 的命令。</li>
+<li>顺序是注册顺序，不是字母序；前端不要依赖排序。</li>
+<li>代码：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L178-L182" target="_blank" rel="noopener">remote.py<span class="line-ref">L178-L182</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L733-L741" target="_blank" rel="noopener">remote.py<span class="line-ref">L733-L741</span></a></li>
+</ul>
+<h3 id="33-stream_text">3.3 <code>stream_text</code></h3>
+<p><strong>时机</strong>：模型流式输出正文时，每个文本增量一条。可能连续很多条，也可能一轮里完全没有。</p>
+<p><strong>结构</strong>：</p>
+<table>
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>text</code></td>
+<td>string</td>
+<td>本次新增的文本片段，不是累计值</td>
+</tr>
+</tbody>
+</table>
+<pre class="json"><code>{ &quot;type&quot;: &quot;stream_text&quot;, &quot;data&quot;: { &quot;text&quot;: &quot;我先看一下&quot; } }</code></pre>
+<p>前端应把同一段的所有 <code>text</code> 依次拼接。拼接结束的边界由
+<code>stream_end</code> 或 <code>loop_complete</code>
+标记；如果中途出错，可能只有 <code>error</code>，不会有
+<code>stream_end</code>。</p>
+<p>代码：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L423-L428" target="_blank" rel="noopener">remote.py<span class="line-ref">L423-L428</span></a>、事件源
+<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L183-L195" target="_blank" rel="noopener">agent.py<span class="line-ref">L183-L195</span></a></p>
+<h3 id="34-thinking_text">3.4 <code>thinking_text</code></h3>
+<p><strong>时机</strong>：模型开启 thinking
+并输出思考内容时，按增量下发。与正文是两条独立通道。</p>
+<p><strong>结构</strong>：</p>
+<table>
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>text</code></td>
+<td>string</td>
+<td>本次新增的思考片段，同样需要拼接</td>
+</tr>
+</tbody>
+</table>
+<pre class="json"><code>{ &quot;type&quot;: &quot;thinking_text&quot;, &quot;data&quot;: { &quot;text&quot;: &quot;用户想要我检查这个错误...&quot; } }</code></pre>
+<p>前端已有实现把思考放进可折叠块，并在收到后续 <code>stream_text</code>
+时把标题从「Thinking...」改为「Thought」（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/web_content.py#L318-L346" target="_blank" rel="noopener">web_content.py<span class="line-ref">L318-L346</span></a>）。</p>
+<p>代码：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L430-L434" target="_blank" rel="noopener">remote.py<span class="line-ref">L430-L434</span></a></p>
+<h3 id="35-stream_end">3.5 <code>stream_end</code></h3>
+<p><strong>时机</strong>：当前这段助手文本需要收尾时。具体触发点只有三个：</p>
+<ul>
+<li>收到本轮的 <code>tool_result</code>；</li>
+<li>收到 <code>turn_complete</code>；</li>
+<li>收到 <code>loop_complete</code>。</li>
+</ul>
+<p>并且<strong>只有文本缓冲非空时才发送</strong>。</p>
+<p><strong>结构</strong>：</p>
+<table>
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>text</code></td>
+<td>string</td>
+<td>自上次 flush 以来累计的助手文本（不是增量）</td>
+</tr>
+</tbody>
+</table>
+<pre class="json"><code>{ &quot;type&quot;: &quot;stream_end&quot;, &quot;data&quot;: { &quot;text&quot;: &quot;我先看一下这个文件。&quot; } }</code></pre>
+<p>注意：</p>
+<ul>
+<li><code>stream_end.text</code> 是累计文本，但前端现有实现用自己的
+<code>currentStreamText</code> 重新渲染，并未使用这个字段（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/web_content.py#L332-L338" target="_blank" rel="noopener">web_content.py<span class="line-ref">L332-L338</span></a>）。</li>
+<li>如果本轮只有思考、没有正文，不会发 <code>stream_end</code>。</li>
+<li>当本轮工具全部需要人工确认时，<code>permission_request</code> 会先于
+<code>stream_end</code> 到达（因为权限请求不触发 flush），见 4.3。</li>
+</ul>
+<p>代码：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L446-L453" target="_blank" rel="noopener">remote.py<span class="line-ref">L446-L453</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L478-L504" target="_blank" rel="noopener">remote.py<span class="line-ref">L478-L504</span></a></p>
+<h3 id="36-tool_use">3.6 <code>tool_use</code></h3>
+<p><strong>时机</strong>：模型输出完一个工具调用的完整参数时，在 LLM
+流式响应过程中立即下发。它可能出现在正文片段之间。</p>
+<p><strong>结构</strong>：</p>
+<table>
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>toolId</code></td>
+<td>string</td>
+<td>模型生成的工具调用 ID，用于和 <code>tool_result</code> 配对</td>
+</tr>
+<tr class="even">
+<td><code>toolName</code></td>
+<td>string</td>
+<td>工具名，如
+<code>ReadFile</code>、<code>Bash</code>、<code>WriteFile</code>、<code>mcp_&lt;server&gt;_&lt;tool&gt;</code></td>
+</tr>
+<tr class="odd">
+<td><code>args</code></td>
+<td>object</td>
+<td>模型给出的参数，键随工具而变</td>
+</tr>
+</tbody>
+</table>
+<pre class="json"><code>{
+  &quot;type&quot;: &quot;tool_use&quot;,
+  &quot;data&quot;: {
+    &quot;toolId&quot;: &quot;toolu_01ABC&quot;,
+    &quot;toolName&quot;: &quot;ReadFile&quot;,
+    &quot;args&quot;: { &quot;file_path&quot;: &quot;/home/user/project/app.py&quot;, &quot;offset&quot;: 0, &quot;limit&quot;: 2000 }
+  }
+}</code></pre>
+<p>参数示例（均来自工具定义）：</p>
+<ul>
+<li><code>Bash</code>：<code>{"command": "ls -la", "timeout": 120}</code></li>
+<li><code>ReadFile</code>：<code>{"file_path": "...", "offset": 0, "limit": 2000}</code></li>
+<li><code>WriteFile</code>：<code>{"file_path": "...", "content": "..."}</code></li>
+<li><code>EditFile</code>：<code>{"file_path": "...", "old_string": "...", "new_string": "..."}</code></li>
+</ul>
+<p>代码：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L436-L444" target="_blank" rel="noopener">remote.py<span class="line-ref">L436-L444</span></a>、事件源
+<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L200-L210" target="_blank" rel="noopener">agent.py<span class="line-ref">L200-L210</span></a></p>
+<h3 id="37-tool_result">3.7 <code>tool_result</code></h3>
+<p><strong>时机</strong>：</p>
+<ul>
+<li>对于不需要人工确认的工具：<strong>LLM
+流式响应结束后</strong>才统一下发，不是工具一执行完就发（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L693-L714" target="_blank" rel="noopener">agent.py<span class="line-ref">L693-L714</span></a>）。</li>
+<li>对于需要人工确认的工具：在用户回复并执行完成后下发（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L716-L746" target="_blank" rel="noopener">agent.py<span class="line-ref">L716-L746</span></a>）。</li>
+</ul>
+<p><strong>结构</strong>：</p>
+<table>
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>toolId</code></td>
+<td>string</td>
+<td>对应 <code>tool_use.toolId</code></td>
+</tr>
+<tr class="even">
+<td><code>toolName</code></td>
+<td>string</td>
+<td>工具名</td>
+</tr>
+<tr class="odd">
+<td><code>output</code></td>
+<td>string</td>
+<td>工具原始输出，未做前端截断；可能很大</td>
+</tr>
+<tr class="even">
+<td><code>isError</code></td>
+<td>boolean</td>
+<td>是否失败</td>
+</tr>
+<tr class="odd">
+<td><code>elapsed</code></td>
+<td>number</td>
+<td>从进入工具执行流程到结束的秒数；需要权限确认时包含等待用户回复的时间</td>
+</tr>
+</tbody>
+</table>
+<pre class="json"><code>{
+  &quot;type&quot;: &quot;tool_result&quot;,
+  &quot;data&quot;: {
+    &quot;toolId&quot;: &quot;toolu_01ABC&quot;,
+    &quot;toolName&quot;: &quot;ReadFile&quot;,
+    &quot;output&quot;: &quot;1\timport os\n2\t...&quot;,
+    &quot;isError&quot;: false,
+    &quot;elapsed&quot;: 0.031
+  }
+}</code></pre>
+<p>错误时的 <code>output</code> 是错误文本，例如：</p>
+<ul>
+<li>权限拒绝：<code>Permission denied: &lt;reason&gt;</code></li>
+<li>用户拒绝：<code>The user rejected this tool use. Nothing was changed ...</code></li>
+<li>参数错误：<code>Parameter validation error: ...</code></li>
+<li>执行异常：<code>Tool execution error: ...</code></li>
+</ul>
+<p>注意：并行工具的结果按提交顺序下发；内部异常兜底时可能出现
+<code>toolId</code>、<code>toolName</code> 都是空字符串的
+<code>tool_result</code>（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L270-L286" target="_blank" rel="noopener">agent.py<span class="line-ref">L270-L286</span></a>），前端需要容忍这种情况。</p>
+<p>代码：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L446-L463" target="_blank" rel="noopener">remote.py<span class="line-ref">L446-L463</span></a></p>
+<h3 id="38-permission_request">3.8 <code>permission_request</code></h3>
+<p><strong>时机</strong>：工具权限检查结果为 <code>ask</code> 时。remote
+模式固定 <code>DEFAULT</code>
+权限模式，读类工具默认放行；写文件和命令类工具在未命中放行规则时通常会触发（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/permissions/modes.py#L20-L25" target="_blank" rel="noopener">permissions/modes.py<span class="line-ref">L20-L25</span></a>）。</p>
+<p><strong>结构</strong>：</p>
+<table>
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>id</code></td>
+<td>string</td>
+<td>权限请求 ID，格式
+<code>perm_&lt;纳秒时间戳&gt;</code>，回复时必须带回</td>
+</tr>
+<tr class="even">
+<td><code>toolName</code></td>
+<td>string</td>
+<td>待执行工具名</td>
+</tr>
+<tr class="odd">
+<td><code>description</code></td>
+<td>string</td>
+<td>人类可读描述；通常为命令文本或文件路径，取不到标准字段时为参数摘要</td>
+</tr>
+</tbody>
+</table>
+<pre class="json"><code>{
+  &quot;type&quot;: &quot;permission_request&quot;,
+  &quot;data&quot;: {
+    &quot;id&quot;: &quot;perm_1766389200123456789&quot;,
+    &quot;toolName&quot;: &quot;Bash&quot;,
+    &quot;description&quot;: &quot;rm -rf build&quot;
+  }
+}</code></pre>
+<p><strong>前端必须回复</strong>：</p>
+<pre class="json"><code>{ &quot;type&quot;: &quot;permission_response&quot;, &quot;data&quot;: { &quot;id&quot;: &quot;perm_1766389200123456789&quot;, &quot;response&quot;: &quot;allow&quot; } }</code></pre>
+<p><code>response</code>
+取值：<code>allow</code>、<code>deny</code>、<code>allowAlways</code>。</p>
+<p>重要限制：</p>
+<ul>
+<li>服务端没有超时，<code>Agent</code> 会一直等这个 Future（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L943-L953" target="_blank" rel="noopener">agent.py<span class="line-ref">L943-L953</span></a>）。</li>
+<li>页面关闭或忘记回复，本次任务会永久卡住，后续消息全部被丢弃，只能重启服务。</li>
+<li>回复未知 <code>id</code> 会被静默忽略，不会报错。</li>
+</ul>
+<p>代码：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L465-L476" target="_blank" rel="noopener">remote.py<span class="line-ref">L465-L476</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L711-L727" target="_blank" rel="noopener">remote.py<span class="line-ref">L711-L727</span></a></p>
+<h3 id="39-turn_complete">3.9 <code>turn_complete</code></h3>
+<p><strong>时机</strong>：一轮中包含工具调用，且该轮工具结果全部下发后。<strong>纯文本回答不会发
+<code>turn_complete</code></strong>，直接进入
+<code>loop_complete</code>。</p>
+<p><strong>结构</strong>：</p>
+<table>
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>turn</code></td>
+<td>number</td>
+<td>当前任务内的轮次，从 1 开始；每个新的用户消息重新从 1 计数</td>
+</tr>
+</tbody>
+</table>
+<pre class="json"><code>{ &quot;type&quot;: &quot;turn_complete&quot;, &quot;data&quot;: { &quot;turn&quot;: 1 } }</code></pre>
+<p>前端现有实现收到它时不做任何事（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/web_content.py#L370-L371" target="_blank" rel="noopener">web_content.py<span class="line-ref">L370-L371</span></a>），结束状态以
+<code>loop_complete</code> 为准。</p>
+<p>代码：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L478-L488" target="_blank" rel="noopener">remote.py<span class="line-ref">L478-L488</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L767-L777" target="_blank" rel="noopener">agent.py<span class="line-ref">L767-L777</span></a></p>
+<h3 id="310-loop_complete">3.10 <code>loop_complete</code></h3>
+<p><strong>时机</strong>：整个任务结束。正常情况下是模型给出最终回答；<code>agent.py</code>
+还有一条「本轮调用 <code>ExitPlanMode</code> 则提前结束」的分支，但
+remote 模式没有注册 <code>ExitPlanMode</code> 工具，实际不会走到。</p>
+<p><strong>结构</strong>：</p>
+<table>
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>totalTurns</code></td>
+<td>number</td>
+<td>本次任务总共执行的轮数</td>
+</tr>
+<tr class="even">
+<td><code>elapsed</code></td>
+<td>number</td>
+<td>从服务端开始处理这条用户消息到现在的秒数，包含等待权限确认的时间</td>
+</tr>
+</tbody>
+</table>
+<pre class="json"><code>{ &quot;type&quot;: &quot;loop_complete&quot;, &quot;data&quot;: { &quot;totalTurns&quot;: 2, &quot;elapsed&quot;: 4.82 } }</code></pre>
+<p>前端现有实现用它添加「Done in X s」并解除输入禁用（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/web_content.py#L373-L388" target="_blank" rel="noopener">web_content.py<span class="line-ref">L373-L388</span></a>）。</p>
+<p>代码：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L490-L504" target="_blank" rel="noopener">remote.py<span class="line-ref">L490-L504</span></a></p>
+<h3 id="311-usage">3.11 <code>usage</code></h3>
+<p><strong>时机</strong>：每轮 LLM 响应结束后、工具结果下发之前。</p>
+<p><strong>结构</strong>：</p>
+<table>
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>inputTokens</code></td>
+<td>number</td>
+<td>Agent 累计输入 token</td>
+</tr>
+<tr class="even">
+<td><code>outputTokens</code></td>
+<td>number</td>
+<td>Agent 累计输出 token</td>
+</tr>
+</tbody>
+</table>
+<pre class="json"><code>{ &quot;type&quot;: &quot;usage&quot;, &quot;data&quot;: { &quot;inputTokens&quot;: 18432, &quot;outputTokens&quot;: 512 } }</code></pre>
+<p>注意：</p>
+<ul>
+<li>这是 <strong>Agent
+实例的累计值</strong>，不是单轮值，也不是当前上下文占用。</li>
+<li><code>/clear</code> 不会重置
+Agent，累计值继续增长；只有重启服务才归零。</li>
+<li>每轮都会发，值可能不变或增加。</li>
+</ul>
+<p>代码：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L506-L513" target="_blank" rel="noopener">remote.py<span class="line-ref">L506-L513</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L595-L600" target="_blank" rel="noopener">agent.py<span class="line-ref">L595-L600</span></a></p>
+<h3 id="312-system">3.12 <code>system</code></h3>
+<p><strong>时机</strong>：以下情况：</p>
+<ul>
+<li>斜杠命令的文本输出（<code>/help</code>、<code>/status</code>、<code>/permission</code>
+等）；</li>
+<li>命令缺少参数时的提示；</li>
+<li>不支持的 UI 命令提示；</li>
+<li>Hook 执行通知。</li>
+</ul>
+<p><strong>结构</strong>：</p>
+<table>
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>message</code></td>
+<td>string</td>
+<td>文本，可能包含换行</td>
+</tr>
+</tbody>
+</table>
+<pre class="json"><code>{ &quot;type&quot;: &quot;system&quot;, &quot;data&quot;: { &quot;message&quot;: &quot;可用命令：\n  /help ...&quot; } }</code></pre>
+<p>Hook 通知的固定格式为：</p>
+<pre class="text"><code>Hook [&lt;hook_id&gt;] ok: &lt;output&gt;
+Hook [&lt;hook_id&gt;] error: &lt;output&gt;</code></pre>
+<p>代码：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L536-L543" target="_blank" rel="noopener">remote.py<span class="line-ref">L536-L543</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L579-L618" target="_blank" rel="noopener">remote.py<span class="line-ref">L579-L618</span></a></p>
+<h3 id="313-error">3.13 <code>error</code></h3>
+<p><strong>时机</strong>：Agent 运行异常、斜杠命令异常、压缩失败等。</p>
+<p><strong>结构</strong>：</p>
+<table>
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>message</code></td>
+<td>string</td>
+<td>自由文本错误信息，没有错误码</td>
+</tr>
+</tbody>
+</table>
+<pre class="json"><code>{ &quot;type&quot;: &quot;error&quot;, &quot;data&quot;: { &quot;message&quot;: &quot;Unknown command: /foo — type /help to see available commands&quot; } }</code></pre>
+<p>注意：工具执行失败<strong>不会</strong>产生 <code>error</code>，而是
+<code>tool_result.isError = true</code>。另外 <code>error</code>
+不一定是终止信号：自动压缩失败时会先发
+<code>error</code>，然后本轮继续向模型发请求（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L553-L570" target="_blank" rel="noopener">agent.py<span class="line-ref">L553-L570</span></a>）。前端现有实现收到
+<code>error</code> 就解除「发送中」，这种情况下可能过早解锁输入框。</p>
+<p>代码：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L515-L519" target="_blank" rel="noopener">remote.py<span class="line-ref">L515-L519</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L550-L555" target="_blank" rel="noopener">remote.py<span class="line-ref">L550-L555</span></a></p>
+<h3 id="314-compact">3.14 <code>compact</code></h3>
+<p><strong>时机</strong>：一轮开始前触发自动上下文压缩时，先于该轮的
+<code>stream_text</code>。</p>
+<p><strong>结构</strong>：</p>
+<table>
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>message</code></td>
+<td>string</td>
+<td>压缩结果提示，当前实现为中文，如
+<code>上下文已压缩（压缩前 123,456 tokens）</code></td>
+</tr>
+</tbody>
+</table>
+<pre class="json"><code>{ &quot;type&quot;: &quot;compact&quot;, &quot;data&quot;: { &quot;message&quot;: &quot;上下文已压缩（压缩前 123,456 tokens）&quot; } }</code></pre>
+<p>代码：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L521-L525" target="_blank" rel="noopener">remote.py<span class="line-ref">L521-L525</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L542-L558" target="_blank" rel="noopener">agent.py<span class="line-ref">L542-L558</span></a></p>
+<h3 id="315-retry">3.15 <code>retry</code></h3>
+<p><strong>时机</strong>：模型因 <code>max_tokens</code>
+触发输出上限升级或恢复重试。</p>
+<p><strong>结构</strong>：</p>
+<table>
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>reason</code></td>
+<td>string</td>
+<td>例如
+<code>max_tokens escalation</code>、<code>max_tokens recovery 1/3</code></td>
+</tr>
+<tr class="even">
+<td><code>waitMs</code></td>
+<td>number</td>
+<td>等待毫秒数；当前构造 <code>RetryEvent</code> 时未传
+<code>wait</code>，恒为 <code>0</code></td>
+</tr>
+</tbody>
+</table>
+<pre class="json"><code>{ &quot;type&quot;: &quot;retry&quot;, &quot;data&quot;: { &quot;reason&quot;: &quot;max_tokens escalation&quot;, &quot;waitMs&quot;: 0 } }</code></pre>
+<p>代码：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L527-L534" target="_blank" rel="noopener">remote.py<span class="line-ref">L527-L534</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/agent.py#L607-L633" target="_blank" rel="noopener">agent.py<span class="line-ref">L607-L633</span></a></p>
+<h3 id="316-clear">3.16 <code>clear</code></h3>
+<p><strong>时机</strong>：执行 <code>/clear</code> 后。</p>
+<p><strong>结构</strong>：<code>data</code> 为 <code>null</code>。</p>
+<pre class="json"><code>{ &quot;type&quot;: &quot;clear&quot;, &quot;data&quot;: null }</code></pre>
+<p>前端收到后应清空消息区。注意服务端只重建了对话对象并清理了激活的
+Skill，<code>session</code> ID 不变，token 累计值也不重置。</p>
+<p>代码：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L600-L618" target="_blank" rel="noopener">remote.py<span class="line-ref">L600-L618</span></a></p>
+<h3 id="317-command_done">3.17 <code>command_done</code></h3>
+<p><strong>时机</strong>：斜杠命令处理结束（未知命令、缺参数、LOCAL
+命令、LOCAL_UI 命令）。</p>
+<p><strong>结构</strong>：<code>data</code> 为 <code>null</code>。</p>
+<pre class="json"><code>{ &quot;type&quot;: &quot;command_done&quot;, &quot;data&quot;: null }</code></pre>
+<p>这是前端解除「发送中」状态的主要信号。以下情况<strong>不会</strong>发送：</p>
+<ul>
+<li>命令名为空（只输入 <code>/</code>）；</li>
+<li><code>PROMPT</code> 类型命令成功执行。</li>
+</ul>
+<p>代码：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L564-L630" target="_blank" rel="noopener">remote.py<span class="line-ref">L564-L630</span></a></p>
+<h3 id="318-pong">3.18 <code>pong</code></h3>
+<p><strong>时机</strong>：收到客户端 <code>ping</code>
+后，广播给所有连接。</p>
+<p><strong>结构</strong>：<code>data</code> 为 <code>null</code>。</p>
+<p>代码：<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L207-L209" target="_blank" rel="noopener">remote.py<span class="line-ref">L207-L209</span></a></p>
+<hr />
+<h2 id="4-时序与流式事件">4. 时序与流式事件</h2>
+<h3 id="41-纯文本回答">4.1 纯文本回答</h3>
+<pre class="text"><code>stream_text
+stream_text
+...
+usage
+stream_end
+loop_complete</code></pre>
+<p>说明：</p>
+<ul>
+<li>没有 <code>turn_complete</code>。</li>
+<li><code>loop_complete</code> 是唯一的结束信号。</li>
+<li><code>stream_end</code> 在 <code>loop_complete</code>
+之前发出，前提是这段有文本。</li>
+</ul>
+<h3 id="42-含工具调用的一轮">4.2 含工具调用的一轮</h3>
+<pre class="text"><code>stream_text*        （可选的说明文字）
+tool_use
+usage
+stream_end          （如果前面有文本）
+tool_result
+turn_complete
+stream_text*        （下一轮）
+...
+loop_complete</code></pre>
+<p>说明：</p>
+<ul>
+<li><code>tool_use</code> 在 LLM 还在流式输出时就可能到达。</li>
+<li><code>tool_result</code> 要等整个 LLM 流结束后才统一发出。</li>
+<li>一轮有多个并行工具时，会连续多条 <code>tool_result</code>，然后才
+<code>turn_complete</code>。</li>
+</ul>
+<h3 id="43-需要权限确认">4.3 需要权限确认</h3>
+<p>仅有需要确认的工具时：</p>
+<pre class="text"><code>stream_text*
+tool_use
+usage
+permission_request
+    （等待前端 permission_response）
+tool_result
+stream_end
+turn_complete
+...
+loop_complete</code></pre>
+<p>注意此时 <code>stream_end</code> 在 <code>permission_request</code>
+之后，因为权限请求不触发文本
+flush。前端会让上一段文本保持「流式中」的闪烁光标，直到
+<code>stream_end</code> 到达。</p>
+<p>如果同一轮里既有自动执行的工具、又有需要确认的工具：</p>
+<pre class="text"><code>stream_text*
+tool_use*
+usage
+stream_end
+tool_result*        （自动执行的工具）
+permission_request
+    （等待回复）
+tool_result         （需确认的工具）
+turn_complete</code></pre>
+<h3 id="44-压缩与重试">4.4 压缩与重试</h3>
+<ul>
+<li>压缩发生在轮次开始：<code>compact</code> → <code>stream_text*</code>
+→ ...</li>
+<li>重试发生在该轮响应结束后：<code>stream_text*</code> →
+<code>usage</code> → <code>retry</code> → 下一轮
+<code>stream_text*</code>。</li>
+<li>这两种情况都不会 flush 文本缓冲，也不会发送 <code>stream_end</code>
+来分隔；重试前后的正文会拼进同一个文本块，直到最终
+<code>stream_end</code> / <code>loop_complete</code>。</li>
+</ul>
+<h3 id="45-完整示例ndjson">4.5 完整示例（NDJSON）</h3>
+<p>纯文本任务：</p>
+<pre class="json"><code>{&quot;type&quot;:&quot;connected&quot;,&quot;data&quot;:{&quot;session&quot;:&quot;session_20261222_174300_a1b2&quot;,&quot;cwd&quot;:&quot;/home/user/project&quot;}}
+{&quot;type&quot;:&quot;commands&quot;,&quot;data&quot;:[{&quot;name&quot;:&quot;help&quot;,&quot;description&quot;:&quot;显示帮助信息&quot;},{&quot;name&quot;:&quot;clear&quot;,&quot;description&quot;:&quot;清空当前对话&quot;}]}
+{&quot;type&quot;:&quot;stream_text&quot;,&quot;data&quot;:{&quot;text&quot;:&quot;这个报错是因为&quot;}}
+{&quot;type&quot;:&quot;stream_text&quot;,&quot;data&quot;:{&quot;text&quot;:&quot;依赖版本不匹配。&quot;}}
+{&quot;type&quot;:&quot;usage&quot;,&quot;data&quot;:{&quot;inputTokens&quot;:1200,&quot;outputTokens&quot;:48}}
+{&quot;type&quot;:&quot;stream_end&quot;,&quot;data&quot;:{&quot;text&quot;:&quot;这个报错是因为依赖版本不匹配。&quot;}}
+{&quot;type&quot;:&quot;loop_complete&quot;,&quot;data&quot;:{&quot;totalTurns&quot;:1,&quot;elapsed&quot;:2.31}}</code></pre>
+<p>带工具与权限确认：</p>
+<pre class="json"><code>{&quot;type&quot;:&quot;stream_text&quot;,&quot;data&quot;:{&quot;text&quot;:&quot;我先读取配置文件。&quot;}}
+{&quot;type&quot;:&quot;tool_use&quot;,&quot;data&quot;:{&quot;toolId&quot;:&quot;toolu_01A&quot;,&quot;toolName&quot;:&quot;ReadFile&quot;,&quot;args&quot;:{&quot;file_path&quot;:&quot;/home/user/project/config.yaml&quot;,&quot;offset&quot;:0,&quot;limit&quot;:2000}}}
+{&quot;type&quot;:&quot;usage&quot;,&quot;data&quot;:{&quot;inputTokens&quot;:1500,&quot;outputTokens&quot;:72}}
+{&quot;type&quot;:&quot;stream_end&quot;,&quot;data&quot;:{&quot;text&quot;:&quot;我先读取配置文件。&quot;}}
+{&quot;type&quot;:&quot;tool_result&quot;,&quot;data&quot;:{&quot;toolId&quot;:&quot;toolu_01A&quot;,&quot;toolName&quot;:&quot;ReadFile&quot;,&quot;output&quot;:&quot;1\tproviders:\n2\t  - name: ...&quot;,&quot;isError&quot;:false,&quot;elapsed&quot;:0.012}}
+{&quot;type&quot;:&quot;turn_complete&quot;,&quot;data&quot;:{&quot;turn&quot;:1}}
+{&quot;type&quot;:&quot;stream_text&quot;,&quot;data&quot;:{&quot;text&quot;:&quot;配置里缺少 api_key，我来补上。&quot;}}
+{&quot;type&quot;:&quot;tool_use&quot;,&quot;data&quot;:{&quot;toolId&quot;:&quot;toolu_01B&quot;,&quot;toolName&quot;:&quot;WriteFile&quot;,&quot;args&quot;:{&quot;file_path&quot;:&quot;/home/user/project/config.yaml&quot;,&quot;content&quot;:&quot;providers:\n  - name: ...&quot;}}}
+{&quot;type&quot;:&quot;usage&quot;,&quot;data&quot;:{&quot;inputTokens&quot;:2100,&quot;outputTokens&quot;:120}}
+{&quot;type&quot;:&quot;permission_request&quot;,&quot;data&quot;:{&quot;id&quot;:&quot;perm_1766389200123456789&quot;,&quot;toolName&quot;:&quot;WriteFile&quot;,&quot;description&quot;:&quot;/home/user/project/config.yaml&quot;}}
+{&quot;type&quot;:&quot;tool_result&quot;,&quot;data&quot;:{&quot;toolId&quot;:&quot;toolu_01B&quot;,&quot;toolName&quot;:&quot;WriteFile&quot;,&quot;output&quot;:&quot;Successfully wrote to /home/user/project/config.yaml&quot;,&quot;isError&quot;:false,&quot;elapsed&quot;:0.004}}
+{&quot;type&quot;:&quot;stream_end&quot;,&quot;data&quot;:{&quot;text&quot;:&quot;配置里缺少 api_key，我来补上。&quot;}}
+{&quot;type&quot;:&quot;turn_complete&quot;,&quot;data&quot;:{&quot;turn&quot;:2}}
+{&quot;type&quot;:&quot;stream_text&quot;,&quot;data&quot;:{&quot;text&quot;:&quot;已经补好了。&quot;}}
+{&quot;type&quot;:&quot;usage&quot;,&quot;data&quot;:{&quot;inputTokens&quot;:2300,&quot;outputTokens&quot;:160}}
+{&quot;type&quot;:&quot;stream_end&quot;,&quot;data&quot;:{&quot;text&quot;:&quot;已经补好了。&quot;}}
+{&quot;type&quot;:&quot;loop_complete&quot;,&quot;data&quot;:{&quot;totalTurns&quot;:3,&quot;elapsed&quot;:9.74}}</code></pre>
+<blockquote>
+<p>上面的 <code>tool_result.output</code>、<code>elapsed</code>
+等只是示意值，实际内容由工具返回。</p>
+</blockquote>
+<hr />
+<h2 id="5-字段语义与单位">5. 字段语义与单位</h2>
+<table>
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>单位/语义</th>
+<th>注意事项</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>loop_complete.elapsed</code></td>
+<td>秒（浮点）</td>
+<td>从服务端处理该用户消息开始计时，含权限等待</td>
+</tr>
+<tr class="even">
+<td><code>tool_result.elapsed</code></td>
+<td>秒（浮点）</td>
+<td>单个工具从进入执行流程到结束；需要权限确认时含等待用户回复的时间</td>
+</tr>
+<tr class="odd">
+<td><code>retry.waitMs</code></td>
+<td>毫秒（整数）</td>
+<td>当前恒为 0</td>
+</tr>
+<tr class="even">
+<td><code>usage.inputTokens</code> / <code>outputTokens</code></td>
+<td>token 数</td>
+<td>Agent 进程内累计值，<code>/clear</code> 不重置</td>
+</tr>
+<tr class="odd">
+<td><code>turn_complete.turn</code></td>
+<td>轮次</td>
+<td>每条用户消息从 1 开始</td>
+</tr>
+<tr class="even">
+<td><code>loop_complete.totalTurns</code></td>
+<td>轮次总数</td>
+<td>等于该任务实际执行的迭代次数</td>
+</tr>
+<tr class="odd">
+<td><code>tool_result.output</code></td>
+<td>字符串</td>
+<td>原始输出，未按前端展示长度截断</td>
+</tr>
+<tr class="even">
+<td><code>permission_request.id</code></td>
+<td>字符串</td>
+<td>仅用于回复，不是全局消息序号</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="6-前端已实现后端未下发的类型">6.
+前端已实现、后端未下发的类型</h2>
+<p>以下类型在前端 <code>handleMessage</code>
+中有分支，但当前后端<strong>不会发送</strong>，属于前端预留或历史遗留：</p>
+<table>
+<thead>
+<tr class="header">
+<th>类型</th>
+<th>前端行为</th>
+<th>后端情况</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ask_user</code></td>
+<td>渲染选择题弹窗</td>
+<td><code>remote.py</code> 没有发送逻辑；remote 模式也未注册
+<code>AskUserQuestion</code> 工具</td>
+</tr>
+<tr class="even">
+<td><code>replay_user</code></td>
+<td>渲染用户历史消息</td>
+<td>没有发送逻辑，也没有历史回放接口</td>
+</tr>
+<tr class="odd">
+<td><code>replay_assistant</code></td>
+<td>渲染助手历史消息</td>
+<td>同上</td>
+</tr>
+</tbody>
+</table>
+<p>同时，前端发送的 <code>ask_user_response</code>
+在服务端没有任何处理分支，会被忽略（<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/web_content.py#L647-L668" target="_blank" rel="noopener">web_content.py<span class="line-ref">L647-L668</span></a>、<a href="https://github.com/cbw-ping/Claude-code/blob/abf0ac2/cbwcode/remote.py#L185-L209" target="_blank" rel="noopener">remote.py<span class="line-ref">L185-L209</span></a>）。</p>
+<p>这些是否属于未完成功能，<strong>待确认</strong>。</p>
+<hr />
+<h2 id="7-待确认清单">7. 待确认清单</h2>
+<ol type="1">
+<li><code>ask_user</code> / <code>ask_user_response</code> /
+<code>replay_user</code> / <code>replay_assistant</code>
+的完整交互是否会实现，当前后端未打通。</li>
+<li><code>stream_end</code> 在「仅需确认工具」场景下晚于
+<code>permission_request</code>，是否符合前端预期。</li>
+<li><code>usage</code> 为进程级累计值，<code>/clear</code>
+不重置是否符合产品预期。</li>
+<li><code>tool_result</code> 在内部异常兜底时可能出现空
+<code>toolId</code> / <code>toolName</code>，前端目前按 <code>_</code>
+作为 key，需要确认是否要特殊处理。</li>
+<li><code>system</code> 与 <code>command_done</code>
+的先后顺序不保证（<code>add_system_message</code>
+走异步任务），前端不应依赖严格顺序。</li>
+<li><code>retry.waitMs</code> 恒为
+0，是否需要后续补齐真实等待时间。</li>
+<li><code>error</code>
+可能不是终止信号（自动压缩失败后本轮仍继续），前端收到
+<code>error</code> 即解除发送中是否要调整。</li>
+<li>多客户端同时连接时，所有消息广播给所有人，且共享同一会话；是否需要按客户端隔离属于产品决策，当前代码未做。</li>
+</ol>
+</main>
+</body>
+</html>
