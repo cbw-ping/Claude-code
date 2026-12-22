@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CBWCode 桌面端 · D 混合方案定稿</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/ui.css">
+<link rel="stylesheet" href="assets/board.css">
+</head>
+<body>
+<div class="layout">
+
+  <aside class="side">
+    <div class="brand">
+      <div class="brand-mark">C</div>
+      <div class="brand-txt">CBWCode 设计规范<span>桌面端 · D 混合方案</span></div>
+    </div>
+
+    <nav class="nav">
+      <div class="nav-group">定稿</div>
+      <a href="#sec-overview" class="on"><span class="idx">00</span>方案摘要</a>
+      <a href="#sec-skeleton"><span class="idx">01</span>布局骨架</a>
+      <a href="#sec-states"><span class="idx">02</span>状态画廊</a>
+      <div class="nav-group">实现依据</div>
+      <a href="#sec-components"><span class="idx">03</span>组件与状态矩阵</a>
+      <a href="#sec-tokens"><span class="idx">04</span>视觉令牌</a>
+      <a href="#sec-keys"><span class="idx">05</span>交互与键位</a>
+      <a href="#sec-handoff"><span class="idx">06</span>交付与验收</a>
+    </nav>
+
+    <div class="side-foot">
+      <div class="seg" style="align-self:flex-start">
+        <button data-theme-btn="dark">深色</button>
+        <button data-theme-btn="light">浅色</button>
+      </div>
+      <div class="doc-links">
+        <a href="README.md">README</a>
+        <a href="01-布局骨架.md">01 布局</a>
+        <a href="02-组件与状态.md">02 组件</a>
+        <a href="03-状态页.md">03 状态</a>
+        <a href="04-视觉令牌.md">04 令牌</a>
+        <a href="05-交互与键位.md">05 交互</a>
+      </div>
+      <span>v1.0 · 2026-12-22</span>
+    </div>
+  </aside>
+
+  <main class="main-doc">
+
+    <header class="hero" id="sec-overview">
+      <div class="eyebrow">
+        <span class="pill accent">定稿</span>
+        <span>CBWCode 桌面客户端 · 界面与交互规范</span>
+      </div>
+      <h1>D 混合方案：<em>58</em> 图标 Rail · <em>820</em> 居中对话 · <em>340</em> 浮动 Inspector</h1>
+      <p>
+        取 A 的文档流骨架保住阅读节奏，把右栏收成浮条不再挤压正文，把 B 的信息密度收进三个 Tab，
+        把 C 的单一视线用于承载状态。本页所有数值、文案与状态可直接交给前端实现；
+        详细规则见 docs/design 下的五份文档。
+      </p>
+      <div class="hero-meta">
+        <span class="pill">基准窗口 1440 × 900</span>
+        <span class="pill">最小 900 × 600</span>
+        <span class="pill">4 档断点 L / M / S / XS</span>
+        <span class="pill">深色 / 浅色双主题</span>
+        <span class="pill ok">不弹模态处理阻断</span>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi"><div class="k">RAIL</div><div class="v">58<small>px</small></div></div>
+        <div class="kpi"><div class="k">对话列</div><div class="v">820<small>px</small></div></div>
+        <div class="kpi"><div class="k">INSPECTOR</div><div class="v">340<small>px 浮条</small></div></div>
+        <div class="kpi"><div class="k">状态迁移</div><div class="v">240<small>ms</small></div></div>
+      </div>
+    </header>
+
+    <section id="sec-skeleton">
+      <div class="sec-hd"><span class="no">01</span><h2>布局骨架</h2></div>
+      <p class="sec-sub">
+        浮条不参与 flex 布局，只在"会压到正文"时把对话列按公式左移，最多 96px；
+        宽度不够就降级成图标轨 / 抽屉 / 底部 Sheet，绝不覆盖正文。
+      </p>
+
+      <div class="stage-wrap">
+        <div class="stage-bar">
+          <span class="traffic"><i></i><i></i><i></i></span>
+          <span class="win-title" id="winTitle">cbwcode — 1440 × 900</span>
+          <span class="ctrls" style="margin-left:12px">
+            <span class="lbl">断点</span>
+            <span class="seg">
+              <button data-bp-btn="L" class="on">L ≥1440</button>
+              <button data-bp-btn="M">M 1280</button>
+              <button data-bp-btn="S">S 900</button>
+              <button data-bp-btn="XS">XS 860</button>
+            </span>
+          </span>
+          <span class="ctrls">
+            <span class="lbl">状态</span>
+            <select id="stateSel" class="btn secondary sm" style="background:var(--c-surface-2);color:var(--c-text);border-color:var(--c-line)">
+              <option value="idle">有会话 · idle</option>
+              <option value="streaming">流式生成中</option>
+              <option value="empty">空态 · 无会话</option>
+              <option value="permission">权限等待</option>
+              <option value="interrupted">生成中断</option>
+              <option value="compacting">压缩进行中</option>
+              <option value="compacted">压缩完成</option>
+              <option value="error">错误</option>
+              <option value="reconnecting">断线重连</option>
+              <option value="offline">离线</option>
+            </select>
+          </span>
+          <span class="ctrls">
+            <span class="lbl">Inspector</span>
+            <span class="seg">
+              <button data-tab-btn="changes" class="on">变更</button>
+              <button data-tab-btn="tasks">任务</button>
+              <button data-tab-btn="context">上下文</button>
+            </span>
+          </span>
+          <button id="inspToggle" class="btn sm ghost">⌘B 收起 Inspector</button>
+          <button id="typedToggle" class="btn sm ghost">输入中</button>
+        </div>
+
+        <div class="stage" id="demoStage">
+          <div class="mock" id="demoMock"></div>
+        </div>
+
+        <div class="legend-row">
+          <span id="demoHint">Rail 58 · 对话 820（左移 95 避让）· Inspector 340 浮条</span>
+          <span style="margin-left:auto">Header 52 · Composer 60–240 · StatusStrip 28</span>
+        </div>
+      </div>
+
+      <div class="grid2" style="margin-top:14px">
+        <div class="card">
+          <div class="card-hd"><b>关键坐标</b><span>1440 × 900 · Inspector 展开</span></div>
+          <div class="table-wrap" style="border:0;border-radius:0">
+            <table class="spec">
+              <thead><tr><th>元素</th><th>x</th><th>y</th><th>尺寸</th></tr></thead>
+              <tbody>
+                <tr><td><b>Rail</b></td><td>0</td><td>0</td><td>58 × 900</td></tr>
+                <tr><td><b>SessionHeader</b></td><td>244</td><td>0</td><td>820 × 52</td></tr>
+                <tr><td><b>ThreadView</b></td><td>244</td><td>52</td><td>820 × 剩余</td></tr>
+                <tr><td><b>Composer</b></td><td>244</td><td>底部 44</td><td>820 × 60 起</td></tr>
+                <tr><td><b>Inspector</b></td><td>1088</td><td>12</td><td>340 × 848</td></tr>
+                <tr><td><b>StatusStrip</b></td><td>58</td><td>872</td><td>1382 × 28</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd"><b>断点与退化</b><span>L / M / S / XS</span></div>
+          <div class="table-wrap" style="border:0;border-radius:0">
+            <table class="spec">
+              <thead><tr><th>档位</th><th>视口</th><th>Inspector</th><th>对话列</th></tr></thead>
+              <tbody>
+                <tr><td><b>L</b></td><td>≥ 1440</td><td>340 浮条</td><td>820，避让 ≤96</td></tr>
+                <tr><td><b>M</b></td><td>1280–1439</td><td>44 图标轨</td><td>820 居中</td></tr>
+                <tr><td><b>S</b></td><td>900–1279</td><td>抽屉 400</td><td>min(820, −48)</td></tr>
+                <tr><td><b>XS</b></td><td>&lt; 900</td><td>底部 Sheet</td><td>100% − 40</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="note" style="margin-top:14px">
+        <div>
+          <b>避让公式</b>（L 档唯一易错点）：<br>
+          <code class="mono">shift = min(96, max(0, 对话列右缘 − 浮条左缘) + 24)</code>，
+          仅在有重叠时平移，且用 <code class="mono">transform</code> 不改宽度 ——
+          文本不回流、流式光标不跳。窗口 &lt; 1438 时浮条自动收成图标轨。
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-states">
+      <div class="sec-hd"><span class="no">02</span><h2>状态画廊</h2></div>
+      <p class="sec-sub">
+        六类"不理想路径"各自的落点：空态三分、权限等待、生成中断、压缩预警、错误、断线重连，
+        以及窄屏退化后的形态。每张卡片都是可点开的真实布局（按 1440 等比缩放）。
+      </p>
+
+      <div class="gallery">
+
+        <div class="gcard">
+          <div class="gcard-hd"><b>空态 · 无会话</b><span class="tag pill">P1</span></div>
+          <div class="gcard-bd"><div class="mock" data-mock='{"state":"empty","bp":"L","crop":{"x":340,"y":296,"w":660,"h":336}}'></div></div>
+          <div class="gcard-notes">
+            <b>560 宽居中块</b>，底距 Composer 24。三张建议卡 253×88，
+            点击只填入提示词不发送；快捷键行 12/18。
+          </div>
+        </div>
+
+        <div class="gcard">
+          <div class="gcard-hd"><b>权限等待</b><span class="tag pill warn">P3</span></div>
+          <div class="gcard-bd"><div class="mock" data-mock='{"state":"permission","tab":"tasks","bp":"L","crop":{"x":244,"y":270,"w":820,"h":630}}'></div></div>
+          <div class="gcard-notes">
+            卡片落在 <b>Composer 正上方</b>，Thread 不锁滚动；<b>Enter</b> 允许一次、<b>⇧Enter</b> 本会话允许、<b>Esc</b> 拒绝；
+            300s 超时自动拒绝。
+          </div>
+        </div>
+
+        <div class="gcard">
+          <div class="gcard-hd"><b>生成中断</b><span class="tag pill">P5</span></div>
+          <div class="gcard-bd"><div class="mock" data-mock='{"state":"interrupted","bp":"L","crop":{"x":244,"y":396,"w":820,"h":484}}'></div></div>
+          <div class="gcard-notes">
+            已输出正文保留，末段省略号收尾；28 高内联标记给<b>继续生成 / 重新生成</b>。
+            工具执行中中断则转"已取消 · 可能已部分执行"。
+          </div>
+        </div>
+
+        <div class="gcard">
+          <div class="gcard-hd"><b>上下文压缩预警</b><span class="tag pill warn">P6</span></div>
+          <div class="gcard-bd"><div class="mock" data-mock='{"state":"idle","compactWarn":true,"tab":"context","bp":"L","crop":{"x":330,"y":36,"w":1110,"h":470}}'></div></div>
+          <div class="gcard-notes">
+            60% 只在状态条变色；75% 出黄条；90% 转红并倒计时自动压缩。
+            Inspector 上下文 Tab 同步给构成与阈值刻度。
+          </div>
+        </div>
+
+        <div class="gcard">
+          <div class="gcard-hd"><b>错误 · 内联</b><span class="tag pill danger">P7</span></div>
+          <div class="gcard-bd"><div class="mock" data-mock='{"state":"error","bp":"L","crop":{"x":244,"y":168,"w":820,"h":300}}'></div></div>
+          <div class="gcard-notes">
+            左 3px 危险色 + 错误码 + 说明 + 操作；全局性问题才升级为顶部横幅，
+            <b>同一错误不在两级重复</b>。
+          </div>
+        </div>
+
+        <div class="gcard">
+          <div class="gcard-hd"><b>断线重连</b><span class="tag pill warn">P8</span></div>
+          <div class="gcard-bd"><div class="mock" data-mock='{"state":"reconnecting","bp":"L","crop":{"x":244,"y":36,"w":820,"h":372}}'></div></div>
+          <div class="gcard-notes">
+            退避 1/2/4/8/8s，横幅显示 <b>n/5</b> 与倒计时；输入可编辑但不可发，
+            草稿本地保存。重连成功才补 InterruptMarker。
+          </div>
+        </div>
+
+        <div class="gcard">
+          <div class="gcard-hd"><b>空态 · 无变更</b><span class="tag pill">P2</span></div>
+          <div class="gcard-bd"><div class="mock" data-mock='{"only":"inspector","tab":"changes","emptyTab":"changes"}'></div></div>
+          <div class="gcard-notes">
+            244 宽内容块居中；顶部只留 <b>分支 · 同步状态</b>，不显示 <code class="mono">+0 −0</code>；
+            必须带<b>刷新</b>入口。
+          </div>
+        </div>
+
+        <div class="gcard">
+          <div class="gcard-hd"><b>空态 · 无任务</b><span class="tag pill">P2</span></div>
+          <div class="gcard-bd"><div class="mock" data-mock='{"only":"inspector","tab":"tasks","emptyTab":"tasks"}'></div></div>
+          <div class="gcard-notes">
+            主按钮"让 Agent 拆解当前目标"在 Composer 为空时禁用并提示；
+            任务全部完成走"全部完成"态，不是空态。
+          </div>
+        </div>
+
+        <div class="gcard">
+          <div class="gcard-hd"><b>窄屏 · XS 退化</b><span class="tag pill accent">P9</span></div>
+          <div class="gcard-bd"><div class="mock" data-mock='{"bp":"XS","state":"permission"}'></div></div>
+          <div class="gcard-notes">
+            &lt;900：Rail 变底部 4 项 Tab 56，状态条压到 20，权限卡按钮纵向堆叠；
+            Inspector 变 78% 高的底部 Sheet，功能不减少只改入口层级。
+          </div>
+        </div>
+
+        <div class="gcard">
+          <div class="gcard-hd"><b>窄屏 · S 档抽屉</b><span class="tag pill">P9</span></div>
+          <div class="gcard-bd"><div class="mock" data-mock='{"bp":"S","state":"idle","drawer":true,"tab":"changes","crop":{"x":540,"y":0,"w":640,"h":600}}'></div></div>
+          <div class="gcard-notes">
+            900–1279：Rail 56，Inspector 收成 Header 图标入口，展开为 400 宽抽屉 +
+            0.32 遮罩，<b>不推挤对话列</b>。
+          </div>
+        </div>
+
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <div class="card-hd"><b>断线重连状态机</b><span>connected → disconnected → reconnecting ×5 → offline</span></div>
+        <div class="card-bd">
+          <div class="flow">
+            <span class="step on">connected</span><span class="ar">→</span>
+            <span class="step">disconnected ≤2s</span><span class="ar">→</span>
+            <span class="step">reconnecting 1s</span><span class="ar">→</span>
+            <span class="step">2s</span><span class="ar">→</span>
+            <span class="step">4s</span><span class="ar">→</span>
+            <span class="step">8s</span><span class="ar">→</span>
+            <span class="step">8s</span><span class="ar">→</span>
+            <span class="step">offline（手动重试 / 换模型）</span>
+          </div>
+          <div class="note warn" style="margin-top:12px">
+            <div>进行中的请求<b>不自动重发</b>（避免重复计费）；用户显式点"重试本轮"才继续，已完成的工具调用不重复执行。</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-components">
+      <div class="sec-hd"><span class="no">03</span><h2>组件清单与状态矩阵</h2></div>
+      <p class="sec-sub">
+        单一 <code class="mono">appState</code> 驱动全部组件表现，避免"状态 × 组件"组合爆炸。
+        每个组件只允许下表列出的状态，新增状态必须先改文档。
+      </p>
+
+      <div class="table-wrap">
+        <table class="spec">
+          <thead><tr><th style="width:150px">组件</th><th style="width:170px">尺寸</th><th>状态枚举</th><th style="width:260px">关键行为</th></tr></thead>
+          <tbody>
+            <tr><td><b>Rail</b></td><td>58 宽 / 图标 40</td><td>default · hover · active · badge · attention · collapsed(56)</td><td>徽标：变更 6 / 任务 7；等待确认时锁图标呼吸 2 次</td></tr>
+            <tr><td><b>SessionHeader</b></td><td>820 × 52</td><td>默认 · 滚动吸附 · 重命名 · 离线药丸</td><td>标题取首条消息前 24 字，空则"新会话"</td></tr>
+            <tr><td><b>UserMessage</b></td><td>≤620，右对齐</td><td>默认 · hover 工具条 · 编辑中 · 已被替代</td><td>hover 浮现复制 / 编辑重发，不改变行高</td></tr>
+            <tr><td><b>AssistantMessage</b></td><td>820</td><td>streaming · done · truncated · error</td><td>只增量更新末块；流式光标 2×15，1s steps(2)</td></tr>
+            <tr><td><b>ThinkingBlock</b></td><td>820，左 2px</td><td>thinking · done · 被中断</td><td>生成中展开，结束后自动折叠，记住偏好</td></tr>
+            <tr><td><b>ToolCallCard</b></td><td>820，头行 32</td><td>queued · running · success · error · cancelled · denied</td><td>只读工具合并成"读取 7 个文件"；diff ≤12 行</td></tr>
+            <tr><td><b>SubagentCard</b></td><td>820，左 2px</td><td>spawned · running · done · failed · killed</td><td>轨迹在 480 宽抽屉打开</td></tr>
+            <tr><td><b>Composer</b></td><td>820 × 60–240</td><td>idle · typing · ready · streaming · disabled · offline · drop · slash · mention</td><td>IME 组合中 Enter 不发送；草稿 300ms 防抖持久化</td></tr>
+            <tr><td><b>PermissionCard</b></td><td>820，头 38 / 脚 44</td><td>低 · 中 · 高 · 排队 · 超时</td><td>不锁滚动；焦点自动进入，关闭归还 Composer</td></tr>
+            <tr><td><b>Inspector</b></td><td>340 / 44 / 400 / Sheet</td><td>展开 · 图标轨 · 抽屉 · Sheet · 收起</td><td>L 档避让 ≤96；其余档覆盖且带遮罩</td></tr>
+            <tr><td><b>ChangeTab</b></td><td>340 × 内容</td><td>loading · empty · list · error · conflict</td><td>行 40，三态字母 M/A/D，可展开内联 diff</td></tr>
+            <tr><td><b>TaskTab</b></td><td>340 × 内容</td><td>empty · list · 全部完成</td><td>状态循环：pending → in_progress → completed / blocked</td></tr>
+            <tr><td><b>ContextTab</b></td><td>环形 96</td><td>normal · warn(60%) · danger(75%) · compacting · failed</td><td>五段构成条 + 阈值刻度 + 立即压缩</td></tr>
+            <tr><td><b>StatusStrip</b></td><td>主区全宽 × 28</td><td>connected · degraded · reconnecting · offline · error</td><td>状态变化 100ms 内可见，不允许哑失败</td></tr>
+            <tr><td><b>Banner / Toast</b></td><td>820 / ≤420</td><td>info · warn · danger · success</td><td>Banner 最多 2 条按优先级折叠；Toast ≤3 条</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-wrap" style="margin-top:14px">
+        <table class="spec">
+          <thead>
+            <tr><th style="width:132px">全局状态</th><th>Header</th><th>Thread</th><th>Composer</th><th>Inspector</th><th>StatusStrip</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><b>idle</b></td><td>正常</td><td>静止</td><td>可发送</td><td>可交互</td><td>绿点 128ms</td></tr>
+            <tr><td><b>streaming</b></td><td>标题旁脉动点</td><td>末尾光标 + 自动滚动</td><td>停止钮 + 排队入口</td><td>上下文实时增长</td><td>token 条实时更新</td></tr>
+            <tr><td><b>tool-running</b></td><td>正常</td><td>工具卡旋转 + 计时</td><td>可发送（排队）</td><td>变更 / 任务实时刷新</td><td>后台任务 +1</td></tr>
+            <tr><td><b>waiting-permission</b></td><td>正常</td><td>顶部"等待你确认 12s"</td><td>置灰 + 内联卡片</td><td>可交互</td><td>模式 chip 变黄</td></tr>
+            <tr><td><b>compacting</b></td><td>正常</td><td>顶部进度细线</td><td>可输入不可发</td><td>环形进度 + 生成摘要</td><td>追加"正在压缩"</td></tr>
+            <tr><td><b>reconnecting</b></td><td>重连中药丸</td><td>重连横幅</td><td>可编辑不可发</td><td>可浏览</td><td>重连中 n/5</td></tr>
+            <tr><td><b>offline</b></td><td>离线药丸</td><td>离线横幅</td><td>可编辑不可发</td><td>可浏览</td><td>离线 + 重试</td></tr>
+            <tr><td><b>error</b></td><td>正常</td><td>InlineError</td><td>可重试</td><td>可浏览</td><td>请求失败</td></tr>
+            <tr><td><b>interrupted</b></td><td>正常</td><td>InterruptMarker</td><td>恢复可发送</td><td>正常</td><td>正常</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="sec-tokens">
+      <div class="sec-hd"><span class="no">04</span><h2>视觉令牌</h2></div>
+      <p class="sec-sub">
+        组件样式禁止出现字面色值，只允许引用变量；深浅两套仅换变量值。
+        完整表见 <a href="04-视觉令牌.md" style="color:var(--c-accent)">04-视觉令牌.md</a>。
+      </p>
+
+      <div class="card">
+        <div class="card-hd"><b>色彩 · 深色</b><span>面积配额：语义色 ≤12%，danger ≤4%</span></div>
+        <div class="card-bd">
+          <div class="swatches">
+            <div class="sw-card"><div class="sw-color" style="background:#0A0C10"></div><div class="sw-meta"><b>canvas</b><span>#0A0C10</span></div></div>
+            <div class="sw-card"><div class="sw-color" style="background:#0E1116"></div><div class="sw-meta"><b>rail</b><span>#0E1116</span></div></div>
+            <div class="sw-card"><div class="sw-color" style="background:#141820"></div><div class="sw-meta"><b>surface</b><span>#141820</span></div></div>
+            <div class="sw-card"><div class="sw-color" style="background:#1A2029"></div><div class="sw-meta"><b>surface-2</b><span>#1A2029</span></div></div>
+            <div class="sw-card"><div class="sw-color" style="background:#232B36"></div><div class="sw-meta"><b>surface-3</b><span>#232B36</span></div></div>
+            <div class="sw-card"><div class="sw-color" style="background:#262E39"></div><div class="sw-meta"><b>line</b><span>#262E39</span></div></div>
+            <div class="sw-card"><div class="sw-color" style="background:#E8ECF2"></div><div class="sw-meta"><b>text</b><span>#E8ECF2</span></div></div>
+            <div class="sw-card"><div class="sw-color" style="background:#9DA9B8"></div><div class="sw-meta"><b>text-2</b><span>#9DA9B8</span></div></div>
+            <div class="sw-card"><div class="sw-color" style="background:#7A8593"></div><div class="sw-meta"><b>text-3</b><span>#7A8593</span></div></div>
+            <div class="sw-card"><div class="sw-color" style="background:#5C8DFF"></div><div class="sw-meta"><b>accent</b><span>#5C8DFF</span></div></div>
+            <div class="sw-card"><div class="sw-color" style="background:#46C08B"></div><div class="sw-meta"><b>ok</b><span>#46C08B</span></div></div>
+            <div class="sw-card"><div class="sw-color" style="background:#E2A552"></div><div class="sw-meta"><b>warn</b><span>#E2A552</span></div></div>
+            <div class="sw-card"><div class="sw-color" style="background:#E76A6A"></div><div class="sw-meta"><b>danger</b><span>#E76A6A</span></div></div>
+            <div class="sw-card"><div class="sw-color" style="background:#5FB0F2"></div><div class="sw-meta"><b>info</b><span>#5FB0F2</span></div></div>
+            <div class="sw-card"><div class="sw-color" style="background:#A98BF5"></div><div class="sw-meta"><b>think</b><span>#A98BF5</span></div></div>
+            <div class="sw-card"><div class="sw-color" style="background:#4F5864"></div><div class="sw-meta"><b>text-4</b><span>#4F5864</span></div></div>
+          </div>
+          <div class="note" style="margin-top:14px">
+            <div><b>语义固定</b>：accent 只给主操作与焦点；ok 只给成功/新增；warn 给预警与阻塞；danger 给错误、拒绝、删除、停止；think 给思维链。颜色只表达状态，不用于装饰。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid2" style="margin-top:14px">
+        <div class="card">
+          <div class="card-hd"><b>字体阶梯</b><span>Inter + Noto Sans SC / JetBrains Mono</span></div>
+          <div class="card-bd" style="padding-top:6px;padding-bottom:6px">
+            <div class="type-row"><div class="sample" style="font-size:24px;line-height:32px;font-weight:600">今天想改点什么？</div><div class="meta">display 24/32 · 600</div></div>
+            <div class="type-row"><div class="sample" style="font-size:15px;line-height:25px">对话正文 15/25，长文阅读的主行高</div><div class="meta">body 15/25 · 400</div></div>
+            <div class="type-row"><div class="sample" style="font-size:14px;line-height:20px">常规 UI 文字 14/20</div><div class="meta">ui 14/20 · 400</div></div>
+            <div class="type-row"><div class="sample" style="font-size:12px;line-height:18px;color:var(--c-text-3)">元信息 · 计时 · 角标 12/18</div><div class="meta">meta 12/18 · 400</div></div>
+            <div class="type-row"><div class="sample mono" style="font-size:12.5px;line-height:20px;color:var(--c-text-2)">pnpm test --filter SessionList</div><div class="meta">code 12.5/20 · mono</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd"><b>间距与圆角</b><span>8px 网格 · 4 基数</span></div>
+          <div class="card-bd">
+            <div class="space-row"><span class="n">4</span><span class="bar" style="width:4px"></span></div>
+            <div class="space-row"><span class="n">8</span><span class="bar" style="width:8px"></span></div>
+            <div class="space-row"><span class="n">12</span><span class="bar" style="width:12px"></span></div>
+            <div class="space-row"><span class="n">16</span><span class="bar" style="width:16px"></span></div>
+            <div class="space-row"><span class="n">24</span><span class="bar" style="width:24px"></span></div>
+            <div class="space-row"><span class="n">32</span><span class="bar" style="width:32px"></span></div>
+            <div class="space-row"><span class="n">48</span><span class="bar" style="width:48px"></span></div>
+            <div style="height:14px"></div>
+            <div class="radius-row">
+              <div class="radius-item"><div class="box" style="border-radius:6px"></div>6 chip</div>
+              <div class="radius-item"><div class="box" style="border-radius:8px"></div>8 按钮</div>
+              <div class="radius-item"><div class="box" style="border-radius:12px"></div>12 气泡</div>
+              <div class="radius-item"><div class="box" style="border-radius:14px"></div>14 输入</div>
+              <div class="radius-item"><div class="box" style="border-radius:16px"></div>16 浮层</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <div class="card-hd"><b>动效与阴影</b><span>reduce-motion 下位移全部关闭</span></div>
+        <div class="card-bd">
+          <div class="table-wrap" style="border:0">
+            <table class="spec">
+              <thead><tr><th>场景</th><th>参数</th><th>缓动</th></tr></thead>
+              <tbody>
+                <tr><td>悬停 / 按钮反馈</td><td>120ms 透明度</td><td><code>ease-standard</code></td></tr>
+                <tr><td>Banner / 权限卡</td><td>180ms，位移 8px</td><td><code>ease-enter</code></td></tr>
+                <tr><td>Inspector 开合 + 对话列避让</td><td>240ms，位移 16 / 96px</td><td><code>ease-standard</code></td></tr>
+                <tr><td>抽屉 / Sheet</td><td>320ms，translateX 100%</td><td><code>ease-enter</code> / 关闭 <code>ease-exit</code></td></tr>
+                <tr><td>流式光标</td><td>1s <code>steps(2)</code>，reduce 时静态</td><td>—</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-keys">
+      <div class="sec-hd"><span class="no">05</span><h2>关键交互与键位</h2></div>
+      <p class="sec-sub">
+        mac 用 ⌘，Windows / Linux 同位置用 Ctrl；⌥ 对应 Alt。输入框聚焦时除 ⌘ 组合与 Esc 外不拦截按键，
+        避免吞字与输入法冲突。
+      </p>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-hd"><b>全局与导航</b><span>任何状态下可用</span></div>
+          <div class="card-bd">
+            <div class="key-row"><span class="act">命令面板</span><span class="ks"><span class="kbd">⌘K</span></span></div>
+            <div class="key-row"><span class="act">新会话</span><span class="ks"><span class="kbd">⌘N</span></span></div>
+            <div class="key-row"><span class="act">Inspector 开合</span><span class="ks"><span class="kbd">⌘B</span></span></div>
+            <div class="key-row"><span class="act">Rail：会话 / 变更 / 任务 / 历史</span><span class="ks"><span class="kbd">⌘1</span><span class="kbd">⌘4</span></span></div>
+            <div class="key-row"><span class="act">会话内搜索</span><span class="ks"><span class="kbd">⌘F</span></span></div>
+            <div class="key-row"><span class="act">设置 / 快捷键帮助</span><span class="ks"><span class="kbd">⌘,</span><span class="kbd">⌘/</span></span></div>
+            <div class="key-row"><span class="act">逐层关闭 / 停止生成</span><span class="ks"><span class="kbd">Esc</span></span></div>
+            <div class="key-row"><span class="act">上 / 下一条用户消息</span><span class="ks"><span class="kbd">⌥↑</span><span class="kbd">⌥↓</span></span></div>
+            <div class="key-row"><span class="act">滚动到最新</span><span class="ks"><span class="kbd">⌘End</span></span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd"><b>输入与生成</b><span>Composer 内</span></div>
+          <div class="card-bd">
+            <div class="key-row"><span class="act">发送 / 换行</span><span class="ks"><span class="kbd">⏎</span><span class="kbd">⇧⏎</span></span></div>
+            <div class="key-row"><span class="act">引用文件 / 斜杠命令</span><span class="ks"><span class="kbd">@</span><span class="kbd">/</span></span></div>
+            <div class="key-row"><span class="act">召回上一条输入</span><span class="ks"><span class="kbd">↑</span></span></div>
+            <div class="key-row"><span class="act">停止生成</span><span class="ks"><span class="kbd">Esc</span></span></div>
+            <div class="key-row"><span class="act">重新生成</span><span class="ks"><span class="kbd">⌘⇧R</span></span></div>
+            <div class="key-row"><span class="act">复制最后回复</span><span class="ks"><span class="kbd">⌘⇧C</span></span></div>
+            <div class="key-row"><span class="act">循环权限模式</span><span class="ks"><span class="kbd">⇧Tab</span></span></div>
+            <div class="key-row"><span class="act">在编辑器打开工作区</span><span class="ks"><span class="kbd">⌘⇧E</span></span></div>
+            <div class="key-row"><span class="act">Inspector 切 Tab</span><span class="ks"><span class="kbd">⌥1</span><span class="kbd">⌥3</span></span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <div class="card-hd"><b>权限 / 计划 / 提问</b><span>内联卡片，不锁滚动</span></div>
+        <div class="card-bd">
+          <div class="table-wrap" style="border:0">
+            <table class="spec">
+              <thead><tr><th style="width:150px">卡片</th><th>键位</th><th>行为</th></tr></thead>
+              <tbody>
+                <tr><td><b>PermissionCard</b></td><td><code>⏎</code> / <code>⇧⏎</code> / <code>Esc</code> / <code>Tab</code></td><td>允许一次 / 本会话允许 / 拒绝 / 循环按钮；300s 超时自动拒绝并插入 NoticeLine</td></tr>
+                <tr><td><b>PlanCard</b></td><td><code>⏎</code> / <code>⌘⏎</code> / <code>Esc</code></td><td>批准执行 / 修改后执行（聚焦反馈框）/ 取消</td></tr>
+                <tr><td><b>AskUserCard</b></td><td><code>↑↓</code> / <code>1–4</code> / <code>⏎</code></td><td>选择 / 直选 / 确认；末项为自定义输入</td></tr>
+                <tr><td><b>ConfirmModal</b></td><td><code>Esc</code></td><td>仅 bypass 模式、删除会话、丢弃变更使用；默认焦点在"取消"</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="note warn" style="margin-top:12px">
+            <div>生成中按 <b>⏎</b> 进入"下一条队列"（仅 1 条），本轮结束自动发送；停止后 1.2s 内 <b>Esc</b> 不重复触发，防误触。</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-handoff">
+      <div class="sec-hd"><span class="no">06</span><h2>交付与验收</h2></div>
+      <p class="sec-sub">文档即规格。实现时按"骨架 → 组件 → 状态 → 令牌 → 键位"的顺序落地，每一步都能对照本页走查。</p>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-hd"><b>文件清单</b><span>docs/design/</span></div>
+          <div class="card-bd">
+            <div class="key-row"><span class="act"><a href="README.md" style="color:var(--c-text)">README.md</a></span><span style="font-size:11px;color:var(--c-text-4)">方案取舍 · 定稿数字 · 页面清单</span></div>
+            <div class="key-row"><span class="act"><a href="01-布局骨架.md" style="color:var(--c-text)">01-布局骨架.md</a></span><span style="font-size:11px;color:var(--c-text-4)">断点 · 避让公式 · z-index</span></div>
+            <div class="key-row"><span class="act"><a href="02-组件与状态.md" style="color:var(--c-text)">02-组件与状态.md</a></span><span style="font-size:11px;color:var(--c-text-4)">组件树 · 状态枚举 · 矩阵</span></div>
+            <div class="key-row"><span class="act"><a href="03-状态页.md" style="color:var(--c-text)">03-状态页.md</a></span><span style="font-size:11px;color:var(--c-text-4)">空 / 错 / 断 / 停 / 压缩 / 窄屏</span></div>
+            <div class="key-row"><span class="act"><a href="04-视觉令牌.md" style="color:var(--c-text)">04-视觉令牌.md</a></span><span style="font-size:11px;color:var(--c-text-4)">CSS 变量 · 文案规范</span></div>
+            <div class="key-row"><span class="act"><a href="05-交互与键位.md" style="color:var(--c-text)">05-交互与键位.md</a></span><span style="font-size:11px;color:var(--c-text-4)">全量键位 · 互锁 · 焦点</span></div>
+            <div class="key-row"><span class="act"><a href="index.html" style="color:var(--c-accent)">index.html</a></span><span style="font-size:11px;color:var(--c-text-4)">本页 · 评审入口</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd"><b>验收清单</b><span>10 项，全部可肉眼判断</span></div>
+          <div class="card-bd" style="font-size:12px;line-height:21px;color:var(--c-text-2)">
+            <div>1. 1440 下对话列右缘与浮条间距 ≥ 24px，且文本不回流</div>
+            <div>2. 1280 下浮条自动收成 44 图标轨，不遮挡正文</div>
+            <div>3. 权限卡出现时 Thread 仍可滚动，Composer 草稿不丢</div>
+            <div>4. 断线 3 次后状态条与横幅文案一致（n/5 + 倒计时）</div>
+            <div>5. 中断后"继续生成"在不支持续写的模型上置灰且有 tooltip</div>
+            <div>6. 82% 上下文出黄条，90% 转红并能看到自动压缩倒计时</div>
+            <div>7. 空态三个容器各有唯一主操作，无纯装饰空态</div>
+            <div>8. 所有状态条变化 100ms 内可见，无静默置灰</div>
+            <div>9. XS 下功能齐全，仅入口层级改变</div>
+            <div>10. 全站无字面色值、无 px 字号、无 emoji 图标</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="note" style="margin-top:14px">
+        <div><b>留给前端的两处实现选择</b>：① 浮条用 <code class="mono">position:absolute</code> + <code class="mono">backdrop-filter</code>，不建议用 flex 右栏（会引起重排）；② 断点用容器查询或 ResizeObserver 写 <code class="mono">data-bp</code>，切换只改类名，不重建 DOM，避免流式输出被清空。</div>
+      </div>
+
+      <footer class="foot">
+        <span>CBWCode 桌面端设计规范 v1.0</span>
+        <span>·</span>
+        <span>docs/design/</span>
+        <span>·</span>
+        <span>本页仅为设计稿，未改动业务代码</span>
+        <span style="margin-left:auto">直接交给前端：布局尺寸 → 组件状态 → 令牌 → 键位</span>
+      </footer>
+    </section>
+  </main>
+</div>
+
+<script src="assets/mock.js"></script>
+<script src="assets/board.js"></script>
+</body>
+</html>

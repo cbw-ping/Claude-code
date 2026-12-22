@@ -1,0 +1,147 @@
+/* CBWCode 设计板 · 通用控件与退化形态 */
+
+.btn {
+  --btn-h: 32px;
+  height: var(--btn-h);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--c-text-2);
+  font-size: 12.5px;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.btn.primary { background: var(--c-accent); color: #fff; }
+.btn.primary .kbd { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .26); color: #fff; }
+.btn.secondary { border-color: var(--c-line-strong); background: var(--c-surface-2); color: var(--c-text); }
+.btn.ghost { color: var(--c-text-2); }
+.btn.danger { color: var(--c-danger); }
+.btn.sm { --btn-h: 28px; padding: 0 10px; font-size: 12px; }
+.btn.xs { --btn-h: 24px; padding: 0 8px; font-size: 11.5px; border-radius: 6px; }
+.btn.badge { border-color: var(--c-line); background: var(--c-surface-2); color: var(--c-text-2); }
+.icon-btn {
+  width: 28px; height: 28px; border-radius: 8px;
+  display: grid; place-items: center;
+  color: var(--c-text-3);
+}
+.icon-btn.mask { box-shadow: inset 0 0 0 1px var(--c-line); }
+
+.pill {
+  height: 22px; display: inline-flex; align-items: center; gap: 4px;
+  padding: 0 7px; border-radius: 999px;
+  font-size: 11px; line-height: 1;
+  background: var(--c-surface-2); border: 1px solid var(--c-line);
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+.pill.ok { color: var(--c-ok); border-color: rgba(70, 192, 139, .35); background: rgba(70, 192, 139, .08); }
+.pill.warn { color: var(--c-warn); border-color: rgba(226, 165, 82, .35); background: var(--c-warn-bg); }
+.pill.danger { color: var(--c-danger); border-color: rgba(231, 106, 106, .35); background: var(--c-danger-bg); }
+.pill.accent { color: var(--c-accent); border-color: rgba(92, 141, 255, .35); background: var(--c-accent-subtle); }
+.pill.tiny { height: 18px; font-size: 10px; padding: 0 6px; }
+
+.kbd {
+  display: inline-flex; align-items: center; gap: 2px;
+  height: 18px; padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid var(--c-line);
+  background: var(--c-surface-2);
+  font-size: 10.5px; color: var(--c-text-3);
+  font-family: var(--font-ui);
+  white-space: nowrap;
+}
+
+/* M 档：Inspector 收成图标轨 */
+.insp-rail {
+  position: absolute; top: 12px; right: 12px; bottom: 40px;
+  width: 44px; z-index: 40;
+  background: var(--c-panel-bg);
+  border: 1px solid var(--c-line);
+  border-radius: 14px;
+  box-shadow: var(--shadow-panel);
+  backdrop-filter: blur(20px);
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 10px 0;
+}
+.insp-rail .ri { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: var(--c-text-3); position: relative; }
+.insp-rail .ri.on { background: var(--c-accent-subtle); color: var(--c-accent); }
+.insp-rail .ri .n { position: absolute; top: 0; right: 0; min-width: 13px; height: 13px; border-radius: 999px; background: var(--c-accent); color: #fff; font-size: 9px; line-height: 13px; text-align: center; }
+.insp-rail .ri .n.warn { background: var(--c-warn); color: #1A1206; }
+
+/* 抽屉（S 档 / M 档展开） */
+.scrim {
+  position: absolute; inset: 0; z-index: 50;
+  background: var(--c-scrim);
+  backdrop-filter: blur(1px);
+}
+.drawer {
+  position: absolute; top: 0; right: 0; bottom: 0;
+  width: 400px; max-width: 88%;
+  z-index: 60;
+  background: var(--c-surface);
+  border-left: 1px solid var(--c-line);
+  box-shadow: var(--shadow-panel);
+  display: flex; flex-direction: column;
+  border-radius: 16px 0 0 16px;
+}
+.drawer .insp-hd { border-bottom: 1px solid var(--c-line); }
+
+/* XS 档：底部 Tab 与 Sheet */
+.app[data-bp="XS"] .rail { display: none; }
+.app[data-bp="XS"] .inspector, .app[data-bp="XS"] .insp-rail { display: none; }
+.bottom-tabs {
+  flex: none; height: 56px;
+  display: flex; border-top: 1px solid var(--c-line);
+  background: var(--c-rail);
+  z-index: 45;
+}
+.bt-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding-bottom: 3px; color: var(--c-text-3); font-size: 10px; position: relative; }
+.bt-item svg { width: 20px; height: 20px; }
+.bt-item.on { color: var(--c-accent); }
+.bt-item .n { position: absolute; top: 6px; right: calc(50% - 18px); min-width: 14px; height: 14px; border-radius: 999px; background: var(--c-accent); color: #fff; font-size: 9px; line-height: 14px; text-align: center; }
+.sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 78%;
+  z-index: 60;
+  background: var(--c-surface);
+  border-radius: 20px 20px 0 0;
+  border-top: 1px solid var(--c-line);
+  box-shadow: var(--shadow-panel);
+  display: flex; flex-direction: column;
+}
+.sheet-handle { width: 36px; height: 4px; border-radius: 2px; background: var(--c-line-strong); margin: 8px auto 2px; }
+
+/* Toast */
+.toast {
+  position: absolute; right: 16px; bottom: calc(var(--status-h) + 16px);
+  max-width: 420px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px; border-radius: 10px;
+  background: var(--c-surface-3); color: var(--c-text);
+  font-size: 12px;
+  box-shadow: var(--shadow-pop);
+  border: 1px solid var(--c-line);
+  z-index: 80;
+}
+.app[data-bp="XS"] .toast { left: 0; right: 0; bottom: 56px; border-radius: 0; max-width: none; }
+
+/* 仅展示 Inspector 面板（画廊用） */
+.mock[data-only="inspector"] { margin: 0 auto; }
+.mock[data-only="inspector"] .app { background: transparent; }
+.mock[data-only="inspector"] .inspector {
+  position: static; width: 100%; height: 100%; border-radius: 14px;
+}
+
+/* 工具提示型标注（设计板专用） */
+.anno {
+  position: absolute; z-index: 70;
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 8px; border-radius: 6px;
+  background: var(--c-accent); color: #fff;
+  font-size: 10.5px; white-space: nowrap;
+  box-shadow: var(--shadow-pop);
+}
+.anno::before { content: ""; width: 18px; height: 1px; background: currentColor; opacity: .6; }
+.anno.rev::before { order: 2; }
+.anno.ghost { background: var(--c-surface-3); color: var(--c-text-2); border: 1px solid var(--c-line); }

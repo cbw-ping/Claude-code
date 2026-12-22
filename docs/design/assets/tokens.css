@@ -1,0 +1,113 @@
+/* CBWCode 设计板 · 令牌（与 docs/design/04-视觉令牌.md 同步） */
+:root {
+  --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC",
+    "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, "Noto Sans Mono CJK SC",
+    "Courier New", monospace;
+
+  --s-1: 2px; --s-2: 4px; --s-3: 6px; --s-4: 8px; --s-5: 12px; --s-6: 16px;
+  --s-7: 20px; --s-8: 24px; --s-9: 32px; --s-10: 40px; --s-11: 48px; --s-12: 64px;
+
+  --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 10px; --r-xl: 12px;
+  --r-2xl: 14px; --r-3xl: 16px; --r-4xl: 20px; --r-full: 999px;
+
+  --d-fast: 120ms; --d-base: 180ms; --d-slow: 240ms; --d-drawer: 320ms;
+  --ease-standard: cubic-bezier(.2, .7, .2, 1);
+  --ease-enter: cubic-bezier(.16, 1, .3, 1);
+  --ease-exit: cubic-bezier(.4, 0, 1, 1);
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .20);
+  --shadow-pop: 0 12px 32px -8px rgba(0, 0, 0, .50);
+  --shadow-panel: 0 24px 60px -12px rgba(0, 0, 0, .55);
+  --shadow-focus: 0 0 0 2px rgba(92, 141, 255, .45);
+}
+
+[data-theme="dark"] {
+  --c-canvas: #0A0C10;
+  --c-rail: #0E1116;
+  --c-surface: #141820;
+  --c-surface-2: #1A2029;
+  --c-surface-3: #232B36;
+  --c-line: #262E39;
+  --c-line-strong: #38424F;
+  --c-text: #E8ECF2;
+  --c-text-2: #9DA9B8;
+  --c-text-3: #7A8593;
+  --c-text-4: #4F5864;
+  --c-accent: #5C8DFF;
+  --c-accent-hover: #79A1FF;
+  --c-accent-active: #4577E6;
+  --c-accent-subtle: rgba(92, 141, 255, .14);
+  --c-ok: #46C08B;
+  --c-warn: #E2A552;
+  --c-danger: #E76A6A;
+  --c-info: #5FB0F2;
+  --c-think: #A98BF5;
+  --c-scrim: rgba(0, 0, 0, .32);
+  --c-hover: rgba(255, 255, 255, .04);
+  --c-pressed: rgba(255, 255, 255, .07);
+  --c-panel-bg: rgba(21, 26, 33, .86);
+  --c-diff-add-bg: rgba(70, 192, 139, .10);
+  --c-diff-del-bg: rgba(231, 106, 106, .10);
+  --c-danger-bg: rgba(231, 106, 106, .08);
+  --c-warn-bg: rgba(226, 165, 82, .10);
+  --c-page: #07090C;
+  --c-page-2: #0C0F14;
+  --c-code-bg: #0E1218;
+}
+
+[data-theme="light"] {
+  --c-canvas: #F6F7F9;
+  --c-rail: #FFFFFF;
+  --c-surface: #FFFFFF;
+  --c-surface-2: #F3F5F8;
+  --c-surface-3: #E9EDF2;
+  --c-line: #E1E6ED;
+  --c-line-strong: #C7D0DA;
+  --c-text: #12161C;
+  --c-text-2: #4C5665;
+  --c-text-3: #6C7787;
+  --c-text-4: #9AA4B2;
+  --c-accent: #2F6BEA;
+  --c-accent-hover: #4A80F0;
+  --c-accent-active: #2358C9;
+  --c-accent-subtle: rgba(47, 107, 234, .10);
+  --c-ok: #148F63;
+  --c-warn: #B4741C;
+  --c-danger: #C8433A;
+  --c-info: #1F73C4;
+  --c-think: #7A58D8;
+  --c-scrim: rgba(16, 22, 30, .28);
+  --c-hover: rgba(16, 22, 30, .04);
+  --c-pressed: rgba(16, 22, 30, .07);
+  --c-panel-bg: rgba(255, 255, 255, .88);
+  --c-diff-add-bg: rgba(20, 143, 99, .10);
+  --c-diff-del-bg: rgba(200, 67, 58, .09);
+  --c-danger-bg: rgba(200, 67, 58, .07);
+  --c-warn-bg: rgba(180, 116, 28, .10);
+  --c-page: #EDEFF3;
+  --c-page-2: #F6F7F9;
+  --c-code-bg: #F3F5F8;
+  --shadow-card: 0 1px 2px rgba(16, 22, 30, .06);
+  --shadow-pop: 0 12px 32px -8px rgba(16, 22, 30, .18);
+  --shadow-panel: 0 24px 60px -12px rgba(16, 22, 30, .22);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--c-page);
+  color: var(--c-text);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  transition: background 200ms var(--ease-standard), color 200ms var(--ease-standard);
+}
+::selection { background: var(--c-accent-subtle); color: var(--c-text); }
+.num { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
