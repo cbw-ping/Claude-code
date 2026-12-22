@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方案 C · 编辑器融合 — CBWCode 主对话页</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  /* C：对话 + 文件树 + 编辑器/diff + 输出面板，中性色主导，紫色退到品牌点 */
+  body{background:#0B0D12}
+  .app{background:#0B0D12}
+  .topbar{height:38px;flex-basis:38px;background:#0A0C10;border-bottom:1px solid #1E222B;padding:0 12px;gap:10px}
+  .brand{font-size:10.5px;color:#8d93a3;letter-spacing:.18em}
+  .brand .dot{background:#58A6FF;box-shadow:none}
+  .main{display:flex}
+  .tree{flex:0 0 196px;width:196px;border-right:1px solid #1E222B;background:#0A0C10;padding:10px 8px;overflow:auto;font-family:var(--mono);font-size:11.5px;color:#7d8698}
+  .tree .root{display:flex;align-items:center;gap:6px;color:#A9B1C0;padding:3px 6px;letter-spacing:.02em}
+  .tree .d{padding:2px 6px 2px 14px;color:#8b93a3;display:flex;align-items:center;gap:5px}
+  .tree .f{padding:2px 6px 2px 26px;display:flex;align-items:center;gap:5px;border-radius:4px}
+  .tree .f:hover{background:#141822;color:#D6DAE3}
+  .tree .f.on{background:#161C28;color:#E6E9EF;box-shadow:inset 2px 0 0 #58A6FF}
+  .tree .f .m{margin-left:auto;color:#E3C06B;font-size:10px}
+  .tree .f .a{margin-left:auto;color:#7FD693;font-size:10px}
+
+  .center{flex:1 1 520px;min-width:380px;display:flex;flex-direction:column;border-right:1px solid #1E222B}
+  .thread{padding:16px 18px 8px}
+  .thread-inner{max-width:none}
+  .msg{margin-bottom:14px}
+  .u{font-size:13.5px}.u .q{font-size:12px}
+  .a{font-size:13px;line-height:1.62}
+  .tool,.group,.sub,.think{border-radius:6px;background:#0F1218;border-color:#1E222B}
+  .tool-h{padding:5px 9px;font-size:12px}
+  .tool-b{max-height:150px;font-size:11px}
+  .sub .r2{padding-left:13px}
+  .decision,.composer{padding-left:18px;padding-right:18px}
+  .decision-inner,.composer-inner{max-width:none}
+  .dcard{padding:9px 10px;border-radius:6px}
+  .dcard .why{font-size:11.5px}
+  .dcard .acts{margin-top:8px;gap:6px}
+  .btn{padding:4px 9px;font-size:11.5px;border-radius:5px}
+  .box{border-radius:7px;background:#0F1218;border-color:#242A36;padding:8px 10px 7px}
+  .box .ph{font-size:12.5px;min-height:18px}
+  .statusbar{height:24px;flex-basis:24px;background:#0A0C10;border-top:1px solid #1E222B;font-size:10px;gap:10px;padding:0 12px}
+
+  .right{flex:1.32 1 620px;min-width:420px;display:flex;flex-direction:column;background:#0B0D12}
+  .tabs{display:flex;align-items:stretch;height:34px;flex:0 0 34px;background:#0A0C10;border-bottom:1px solid #1E222B;overflow:hidden}
+  .tab{display:flex;align-items:center;gap:7px;padding:0 12px;font-family:var(--mono);font-size:11px;color:#6E7686;border-right:1px solid #1E222B}
+  .tab.on{background:#0F1218;color:#DCE1EA;box-shadow:inset 0 2px 0 #58A6FF}
+  .tab .x{color:#3f4654}
+  .tab .badge{font-size:9px;color:#E3C06B;border:1px solid #4a3a1c;border-radius:3px;padding:0 4px}
+  .ed{flex:1;overflow:auto;padding:8px 0 20px;font-family:var(--mono);font-size:12px;line-height:1.7;color:#C3C9D6}
+  .ln{display:flex}
+  .ln .no{flex:0 0 42px;text-align:right;padding-right:12px;color:#3C4351;user-select:none}
+  .ln .cd{white-space:pre;padding-right:14px}
+  .ed .k{color:#C39BFF}.ed .s{color:#9FD8A6}.ed .c{color:#5E6675;font-style:italic}.ed .f{color:#7FB6FF}.ed .n{color:#E3C06B}
+  .ln.hl{background:#121722}
+  .ln.add{background:rgba(63,185,80,.10)}
+  .ln.add .no{color:#4E7F5A;background:rgba(63,185,80,.08)}
+  .ln.del{background:rgba(248,81,73,.09)}
+  .ln.del .no{color:#8a4f4f;background:rgba(248,81,73,.08)}
+  .ln.gap{color:#4a5260;justify-content:center;background:#0E1117;font-size:10px;padding:2px 0}
+  .diffhunk{display:flex;align-items:center;gap:8px;background:#101722;color:#7C8CB0;font-size:10.5px;padding:3px 12px;border-top:1px solid #1E222B;border-bottom:1px solid #1E222B}
+  .diffhunk .lnk{margin-left:auto;color:#5f6a7d}
+
+  .out{flex:0 0 158px;height:158px;border-top:1px solid #1E222B;background:#0A0C10;display:flex;flex-direction:column}
+  .out .oh{display:flex;align-items:center;gap:10px;height:28px;flex:0 0 28px;padding:0 12px;border-bottom:1px solid #1E222B;font-family:var(--mono);font-size:10.5px;color:#6E7686}
+  .out .oh b{color:#A9B1C0;font-weight:500}
+  .out .oh .r{margin-left:auto;display:flex;gap:10px}
+  .out .ob{flex:1;overflow:auto;padding:6px 12px 8px;font-family:var(--mono);font-size:11px;line-height:1.65;color:#8b93a3;white-space:pre}
+  .out .ob .pass{color:#7FD693}.out .ob .fail{color:#F08A84}
+  .out .cursor{display:inline-block;width:7px;height:12px;background:#58A6FF;vertical-align:-2px;animation:blink 1.1s steps(2,start) infinite}
+
+  .mk{position:absolute}
+  .mk.tree{top:90px;left:6px}
+  .mk.th{top:90px;left:206px}
+  .mk.ed{top:90px;right:8px}
+  .mk.out{bottom:174px;right:8px}
+</style>
+</head>
+<body class="v-c">
+<div class="explain" id="explain">
+  <span class="who">方案 C</span><b>编辑器融合</b>
+  <span class="long"><b style="color:#8FE3A0">适合</b> 以改代码、审 diff、跑测试为主的任务；不离开页面就能核对每一行改动。</span>
+  <span class="long"><b style="color:#E08C86">代价</b> 对话被压到 ~520px，长解释难读；需要编辑器内核，成本最高。</span>
+  <span class="x" onclick="document.getElementById('explain').classList.toggle('min')">收起 ⌃</span>
+</div>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span>CBWCODE</div>
+    <div class="crumbs" style="font-size:10.5px">cbw-code / main / feat-ui</div>
+    <div class="spacer"></div>
+    <div class="tb-right" style="font-size:10px">
+      <button class="mkbtn" onclick="document.body.classList.toggle('show-marks');this.classList.toggle('on')">结构标注</button>
+      <span class="conn"><i></i>已连接</span>
+      <span style="color:#4a5260">1m 42s</span>
+      <a class="navback" href="index.html">← 对照</a>
+      <div class="switch">
+        <a href="a-workbench.html">A</a>
+        <a href="b-focus.html">B</a>
+        <a class="on" href="c-ide.html">C</a>
+        <a href="d-hybrid.html">D</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="main" style="position:relative">
+    <div class="mk tree"><b>1</b> 文件树 196</div>
+    <div class="mk th"><b>2</b> Thread 520</div>
+    <div class="mk ed"><b>3</b> 编辑器 / Diff</div>
+    <div class="mk out"><b>4</b> 输出面板 158</div>
+
+    <!-- 文件树 -->
+    <aside class="tree">
+      <div class="root">▾ cbwcode</div>
+      <div class="d">▾ ui</div>
+      <div class="f on">stream_view.py <span class="a">+112</span></div>
+      <div class="f">composer.py</div>
+      <div class="f">tool_card.py</div>
+      <div class="d">▸ tools</div>
+      <div class="d">▸ permissions</div>
+      <div class="f">app.py <span class="a">+48</span></div>
+      <div class="f">styles.tcss <span class="m">●</span></div>
+      <div class="f">pyproject.toml</div>
+      <div class="d">▸ tests</div>
+      <div style="margin-top:14px;padding:6px;border-top:1px solid #1E222B;color:#4f5765;font-size:10px">7 个文件已改动</div>
+    </aside>
+
+    <!-- 对话 -->
+    <section class="center">
+      <div class="thread">
+        <div class="thread-inner">
+          <div class="msg u"><span class="q">❯</span><span class="t">把 app.py 里的流式渲染拆成独立模块，先别改行为。</span></div>
+
+          <div class="msg a"><p>先确认边界：<code>app.py</code> 里混了三种职责——事件分发、Widget 挂载、滚动跟随。我只抽后两项。</p></div>
+
+          <div class="think" style="margin-bottom:10px">
+            <div class="think-h"><span class="ic">◐</span>Thought · 2.4s<span class="sp">展开 ⌄</span></div>
+            <div class="think-b">阅读顺序：compose 结构 → mount 调用 → ctrl+o 批量折叠是否受影响。</div>
+          </div>
+
+          <div class="tool">
+            <div class="tool-h"><span class="ic ok">✓</span><span class="nm">Read</span><span class="arg">app.py</span><span class="stat">0.2s<span class="exp">⌄</span></span></div>
+            <div class="tool-b">684  def compose(self) -&gt; ComposeResult: …</div>
+          </div>
+
+          <div class="group"><span class="ok">✓</span> 3 个只读操作 · 0.6s <span class="ln"></span> <span class="exp">展开</span></div>
+
+          <div class="tool open">
+            <div class="tool-h"><span class="ic ok">✓</span><span class="nm">Edit</span><span class="arg">ui/stream_view.py</span><span class="stat"><span class="ok">+48</span> <span class="bad">−31</span><span class="exp">⌄</span></span></div>
+            <div class="tool-b"><span class="faint">已在右侧编辑器打开 →</span>
+查看完整 diff（3 个 hunk）</div>
+          </div>
+
+          <div class="tool">
+            <div class="tool-h"><span class="ic warnc">◐</span><span class="nm">Bash</span><span class="arg">pytest -q</span><span class="stat">运行中 3.8s</span></div>
+            <div class="tool-b">→ 输出见下方终端</div>
+          </div>
+
+          <div class="sub">
+            <div class="r1"><span class="ok">●</span><span class="nm">explore</span><span class="desc">调用点排查</span><span style="margin-left:auto" class="faint">12 tools · 8.1s</span></div>
+            <div class="r2">⎿ 5 个文件、3 处调用点</div>
+          </div>
+
+          <div class="msg a stream" id="stream">
+            <p>抽出 <code>StreamView</code> 负责增量落盘、段落封口、滚动跟随；3 处 <code>mount(streaming_label)</code> 收敛为 <code>view.delta()</code>，行为不变——<span class="caret"></span></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="decision">
+        <div class="decision-inner">
+          <div class="dcard" id="perm">
+            <div class="r1"><span>🔒</span><b>Bash</b><span style="color:var(--mut);font-size:11px">删除构建缓存</span><span class="risk">中风险</span></div>
+            <div class="cmd" style="margin:6px 0 5px;font-size:11px">rm -rf .cache/build</div>
+            <div class="acts">
+              <button class="btn pri" data-perm="allow">允许 ↵</button>
+              <button class="btn" data-perm="session">本会话允许</button>
+              <button class="btn danger" data-perm="deny">拒绝</button>
+            </div>
+            <div class="alt"><button class="btn sm ghost">只读检查</button> <button class="btn sm ghost">跳过此步</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="composer">
+        <div class="composer-inner">
+          <div class="box">
+            <div class="ph">继续描述需求…</div>
+            <div class="row2">
+              <span class="chip mode" style="font-size:10px">plan</span>
+              <span class="chip ctx" style="font-size:10px">46%</span>
+              <div class="right">
+                <button class="stop" id="stopbtn" style="padding:2px 8px;font-size:11px"><i style="width:7px;height:7px"></i>停止</button>
+                <span class="send off" style="width:24px;height:24px;font-size:12px">↑</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="statusbar">
+        <span style="color:#C9BCFF">plan</span><span>·</span><span>main</span><span>·</span><span>12 工具</span>
+        <span class="spacer"></span><span>46%</span><span>·</span><span>claude-sonnet-4</span>
+      </div>
+    </section>
+
+    <!-- 编辑器 -->
+    <section class="right">
+      <div class="tabs">
+        <div class="tab on">stream_view.py <span class="badge">M</span><span class="x">✕</span></div>
+        <div class="tab">app.py <span class="badge">M</span><span class="x">✕</span></div>
+        <div class="tab">test_app.py <span class="x">✕</span></div>
+      </div>
+
+      <div class="ed">
+        <div class="ln"><span class="no">14</span><span class="cd"><span class="k">class</span> <span class="f">StreamView</span>(Vertical):</span></div>
+        <div class="ln"><span class="no">15</span><span class="cd">    <span class="c">"""增量文本落盘 + 段落封口 + 滚动跟随。"""</span></span></div>
+        <div class="ln"><span class="no">16</span><span class="cd"> </span></div>
+        <div class="ln"><span class="no">17</span><span class="cd">    <span class="k">def</span> <span class="f">delta</span>(self, text: <span class="f">str</span>) -&gt; <span class="f">None</span>:</span></div>
+        <div class="ln hl"><span class="no">18</span><span class="cd">        self._buf += text</span></div>
+        <div class="ln"><span class="no">19</span><span class="cd">        self._label.update(self._render(self._buf))</span></div>
+        <div class="ln"><span class="no">20</span><span class="cd">        self.follow()</span></div>
+        <div class="diffhunk">@@ -1333,12 +21,9 @@ <span class="lnk">3 个 hunk · 48 增 / 31 删</span></div>
+        <div class="ln del"><span class="no">−</span><span class="cd">            user_row = Vertical(classes=<span class="s">"user-row"</span>)</span></div>
+        <div class="ln del"><span class="no">−</span><span class="cd">            <span class="k">await</span> chat.mount(user_row)</span></div>
+        <div class="ln del"><span class="no">−</span><span class="cd">            user_bubble = Static(user_rich, classes=<span class="s">"message user-message"</span>)</span></div>
+        <div class="ln add"><span class="no">+</span><span class="cd">            <span class="k">await</span> self.view.push_user(text)</span></div>
+        <div class="ln add"><span class="no">+</span><span class="cd">            self.view.follow(self.conversation.add_user_message(text))</span></div>
+        <div class="ln"><span class="no">24</span><span class="cd"> </span></div>
+        <div class="ln"><span class="no">25</span><span class="cd">    <span class="k">def</span> <span class="f">follow</span>(self) -&gt; <span class="f">None</span>:</span></div>
+        <div class="ln"><span class="no">26</span><span class="cd">        <span class="k">if</span> self.pinned:</span></div>
+        <div class="ln"><span class="no">27</span><span class="cd">            self.call_after_refresh(self.scroll_end, animate=<span class="n">False</span>)</span></div>
+        <div class="ln gap">— 折叠 41 行 —</div>
+        <div class="ln"><span class="no">69</span><span class="cd">    <span class="k">def</span> <span class="f">seal</span>(self) -&gt; Markdown:</span></div>
+        <div class="ln"><span class="no">70</span><span class="cd">        md = Markdown(self._buf, classes=<span class="s">"message ai-message"</span>)</span></div>
+      </div>
+
+      <div class="out">
+        <div class="oh"><b>终端</b><span>uv run pytest tests/test_app.py -q</span><span class="r"><span style="color:#7FD693">● 运行中</span><span>3.8s</span><span>⤢</span></span></div>
+        <div class="ob">collected 24 items
+
+tests/test_app.py <span class="pass">.......</span>                                       [ 29%]
+tests/test_app.py <span class="pass">..........</span>                                      [ 71%]
+tests/test_app.py <span class="pass">....</span><span class="cursor"></span></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.tool-h,.think-h,.group').forEach(function(h){
+  h.addEventListener('click',function(){ h.parentElement.classList.toggle('open'); });
+});
+var perm=document.getElementById('perm');
+document.querySelectorAll('[data-perm]').forEach(function(b){
+  b.addEventListener('click',function(){
+    var a=b.dataset.perm;
+    if(a==='deny'){ perm.classList.add('denied'); b.closest('.acts').style.display='none'; }
+    else{ perm.classList.add('resolved'); b.closest('.acts').innerHTML='<span style="font-size:11.5px;color:#8FE3A0">✓ '+(a==='allow'?'已允许一次':'本会话允许')+'</span>'; }
+  });
+});
+var stopped=false;
+document.getElementById('stopbtn').addEventListener('click',function(){
+  stopped=!stopped;
+  document.getElementById('stream').classList.toggle('stopped',stopped);
+  this.innerHTML = stopped ? '↻ 继续' : '<i style="width:7px;height:7px"></i>停止';
+});
+</script>
+</body>
+</html>

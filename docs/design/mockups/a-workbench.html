@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方案 A · 工作台三栏 — CBWCode 主对话页</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  /* A：三栏，密集、边界清晰、紫色主色全量使用 */
+  .rail{flex-basis:240px}
+  .thread{padding:22px 34px 8px}
+  .decision,.composer{padding-left:34px;padding-right:34px}
+  .thread-inner,.decision-inner,.composer-inner{max-width:none}
+  .a{font-size:13.5px}
+  .rail .item.on{background:var(--raised);box-shadow:inset 2px 0 0 var(--pri)}
+  .mk.r{top:98px;left:8px}
+  .mk.t{top:98px;left:252px}
+  .mk.i{top:98px;right:8px}
+  .mk.d{bottom:150px;left:252px}
+</style>
+</head>
+<body class="v-a">
+<div class="explain" id="explain">
+  <span class="who">方案 A</span><b>工作台三栏</b>
+  <span class="long"><b style="color:#8FE3A0">适合</b> 长时间、多任务并行的工程会话：边聊边看变更、上下文与团队进度。</span>
+  <span class="long"><b style="color:#E08C86">代价</b> 常驻面板吃掉 540px，&lt;1280 必须折叠；首屏密度最高。</span>
+  <span class="x" onclick="document.getElementById('explain').classList.toggle('min')">收起 ⌃</span>
+</div>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span>CBWCODE</div>
+    <div class="crumbs">
+      <b>cbw-code</b><span class="sep">/</span>main
+      <span class="sep">·</span><span>worktree feat-ui</span>
+      <span class="sep">·</span><span>重构流式渲染</span>
+    </div>
+    <div class="spacer"></div>
+    <div class="tb-right">
+      <button class="mkbtn" onclick="document.body.classList.toggle('show-marks');this.classList.toggle('on')">结构标注</button>
+      <span class="conn"><i></i>已连接</span>
+      <span style="color:#4f5765">⌘K</span>
+      <a class="navback" href="index.html">← 对照</a>
+      <div class="switch">
+        <a class="on" href="a-workbench.html">A</a>
+        <a href="b-focus.html">B</a>
+        <a href="c-ide.html">C</a>
+        <a href="d-hybrid.html">D</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="main">
+    <!-- 左 Rail -->
+    <aside class="rail">
+      <div class="mk r"><b>1</b> 会话 Rail · 240</div>
+      <button class="newbtn">＋ 新建会话</button>
+      <div class="item on"><span class="ic">▤</span>会话<span class="cnt">4</span></div>
+      <div class="item"><span class="ic">◷</span>任务<span class="cnt hot">2</span></div>
+      <div class="item"><span class="ic">◫</span>团队<span class="cnt">1</span></div>
+      <div class="item"><span class="ic">±</span>变更<span class="cnt">7</span></div>
+      <div class="item"><span class="ic">◌</span>Trace</div>
+      <div class="glabel">今天</div>
+      <div class="sess" style="background:#1b1f27;color:#E6E9EF;box-shadow:inset 2px 0 0 #7C5CFF">重构流式渲染<span class="meta">3 轮 · feat-ui</span></div>
+      <div class="sess">修复 sidebar 抖动<span class="meta">12 分钟前</span></div>
+      <div class="sess">MCP 接入调试<span class="meta">昨天</span></div>
+      <div class="sess">写 pytest 用例<span class="meta">昨天 · ⑂ worktree</span></div>
+      <div class="foot"><span>⚙</span>设置<span style="margin-left:auto;font-family:var(--mono);font-size:10px">⌘,</span></div>
+    </aside>
+
+    <!-- 中 Thread -->
+    <section class="thread-col">
+      <div class="mk t"><b>2</b> Thread · flex</div>
+      <div class="thread">
+        <div class="thread-inner">
+
+          <div class="msg u"><span class="q">❯</span><span class="t">把 app.py 里的流式渲染拆成独立模块，先别改行为。</span></div>
+
+          <div class="msg a">
+            <p>先确认边界：<code>app.py</code> 里混了三种职责——事件分发、Widget 挂载、滚动跟随。我只抽后两项，Agent 主循环不动。</p>
+          </div>
+
+          <div class="think open" style="margin-bottom:14px">
+            <div class="think-h"><span class="ic">◐</span>Thought · 2.4s<span class="sp">收起 ⌄</span></div>
+            <div class="think-b">阅读顺序：先看 compose 结构 → 再看 <code>_send_message</code> 里的 mount 调用 → 最后确认 ctrl+o 的批量折叠是否受影响。抽出后应该只有一个入口 view.delta()。</div>
+          </div>
+
+          <div class="tool open">
+            <div class="tool-h"><span class="ic ok">✓</span><span class="nm">Read</span><span class="arg">cbwcode/app.py · 1–220</span><span class="stat">0.2s<span class="exp">⌄</span></span></div>
+            <div class="tool-b">12  from textual.containers import Vertical, VerticalScroll
+13  from textual.widgets import Markdown, Static, TextArea
+…
+684  def compose(self) -&gt; ComposeResult:
+685      yield Static(self._make_banner(), id="title-bar")</div>
+          </div>
+
+          <div class="group" title="展开 3 个只读操作">
+            <span class="ok">✓</span> 3 个只读操作 · 0.6s <span class="ln"></span> <span class="exp">展开 ⌄</span>
+          </div>
+
+          <div class="tool open">
+            <div class="tool-h"><span class="ic ok">✓</span><span class="nm">Edit</span><span class="arg">cbwcode/ui/stream_view.py</span><span class="stat"><span class="ok">+48</span> <span class="bad">−31</span> · 0.4s<span class="exp">⌄</span></span></div>
+            <div class="tool-b diff"><div class="hunk">@@ -1338,11 +18,7 @@ class StreamView(Vertical):</div><div class="del">-            user_bubble = Static(user_rich, classes="message user-message")</div><div class="del">-            await user_row.mount(user_bubble)</div><div class="add">+            await self.view.push_user(text)</div><div class="ctx"> </div><div class="ctx">             self.call_after_refresh(chat.scroll_end, animate=False)</div><div class="del">-            self.conversation.add_user_message(text)</div><div class="add">+            self.view.follow(self.conversation.add_user_message(text))</div></div>
+          </div>
+
+          <div class="tool">
+            <div class="tool-h"><span class="ic warnc">◐</span><span class="nm">Bash</span><span class="arg">uv run pytest tests/test_app.py -q</span><span class="stat">运行中 3.8s<span class="exp">⌄</span></span></div>
+            <div class="tool-b">collected 24 items
+tests/test_app.py .......                                    [ 29%]
+tests/test_app.py ..........                                   [ 71%]
+…</div>
+          </div>
+
+          <div class="sub">
+            <div class="r1"><span class="ok">●</span><span class="nm">explore</span><span class="desc">（查找所有 mount 调用点）</span><span style="margin-left:auto" class="faint" >12 tools · 8.1s</span></div>
+            <div class="r2">⎿ 完成 · 5 个文件、3 处需要收敛的调用点 <span style="color:#A992FF">查看子会话 →</span></div>
+          </div>
+
+          <div class="msg a stream" id="stream">
+            <p>抽出来的 <code>StreamView</code> 负责三件事：增量文本落盘、段落封口、滚动跟随。现在把 3 处 <code>mount(streaming_label)</code> 收敛成 <code>view.delta()</code> 一个入口，行为保持不变——<span class="caret"></span></p>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- 决策槽 -->
+      <div class="decision">
+        <div class="decision-inner">
+          <div class="mk d"><b>3</b> 决策槽（固定，不随流滚动）</div>
+          <div class="dcard" id="perm">
+            <div class="r1"><span>🔒</span><b>需要确认：Bash</b><span style="color:var(--mut);font-size:11.5px">删除构建缓存</span><span class="risk">中风险</span></div>
+            <div class="cmd">rm -rf .cache/build <span class="copy">复制</span></div>
+            <div class="why">影响 <b style="color:#D6D9E3;font-weight:500">.cache/build/</b>（1 个目录，可由构建重新生成，不可回滚文件快照）</div>
+            <div class="acts">
+              <button class="btn pri" data-perm="allow">允许一次<span class="k">↵</span></button>
+              <button class="btn" data-perm="session">本会话内允许此命令<span class="k">A</span></button>
+              <button class="btn danger" data-perm="deny">拒绝<span class="k">esc</span></button>
+            </div>
+            <div class="alt">拒绝后仍可继续：<button class="btn sm ghost">改为只读检查（ls .cache/build）</button> <button class="btn sm ghost">跳过此步继续</button></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Composer -->
+      <div class="composer">
+        <div class="composer-inner">
+          <div class="box">
+            <div class="ph">继续描述需求，或按 <span style="font-family:var(--mono);font-size:11px;color:#7b8494">⌘K</span> 打开命令面板…</div>
+            <div class="row2">
+              <span class="chip">@ 引用文件</span>
+              <span class="chip">/ 命令</span>
+              <span class="chip mode">◆ plan</span>
+              <div class="right">
+                <span class="chip ctx"><span class="bar"><i style="width:46%"></i></span><b>46%</b> 92k/200k</span>
+                <button class="stop" id="stopbtn"><i></i>停止</button>
+                <span class="send off" title="等待确认">↑</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="statusbar">
+        <span class="b mode">plan</span>
+        <span>·</span><span class="b">main</span>
+        <span>·</span><span>feat-ui</span>
+        <span class="spacer"></span>
+        <span>12 工具 · 1 子智能体</span>
+        <span>·</span><span class="b">46% 上下文</span>
+        <span>·</span><span>claude-sonnet-4</span>
+      </div>
+    </section>
+
+    <!-- 右 Inspector -->
+    <aside class="insp">
+      <div class="mk i"><b>4</b> Inspector · 300</div>
+      <div class="sec">
+        <h4>上下文</h4>
+        <div class="kv"><span>窗口占用</span><b>92k / 200k</b></div>
+        <div class="meter"><i style="width:46%"></i></div>
+        <div class="kv"><span>自动压缩阈值</span><b>80%</b></div>
+      </div>
+      <div class="sec">
+        <h4>本会话</h4>
+        <div class="kv"><span>轮次</span><b>3</b></div>
+        <div class="kv"><span>工具调用</span><b>12</b></div>
+        <div class="kv"><span>子智能体</span><b>1</b></div>
+        <div class="kv"><span>耗时</span><b>1m 42s</b></div>
+      </div>
+      <div class="sec">
+        <h4>变更 · 7</h4>
+        <div class="file"><span class="p">cbwcode/app.py</span><span class="add">+48</span><span class="del">−31</span></div>
+        <div class="file"><span class="p">cbwcode/ui/stream_view.py</span><span class="add">+112</span></div>
+        <div class="file"><span class="p">styles.tcss</span><span class="add">+12</span><span class="del">−4</span></div>
+        <div style="margin-top:6px"><button class="btn sm">查看 diff</button> <button class="btn sm ghost">回滚到此</button></div>
+      </div>
+      <div class="sec">
+        <h4>任务</h4>
+        <div class="taskline"><span class="pulse"></span>backend · 修改中 <span style="margin-left:auto" class="faint">3 工具</span></div>
+        <div class="taskline"><span style="width:6px;height:6px;border-radius:50%;background:#3FB950"></span>explore · 完成 <span style="margin-left:auto" class="faint">12 工具</span></div>
+      </div>
+      <div class="sec">
+        <h4>环境</h4>
+        <div class="kv"><span>MCP</span><b>2 已连接</b></div>
+        <div class="kv"><span>沙箱</span><b>开启</b></div>
+        <div class="kv"><span>模式</span><b>plan</b></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.tool-h,.think-h,.group').forEach(function(h){
+  h.addEventListener('click',function(){ h.parentElement.classList.toggle('open'); });
+});
+var perm=document.getElementById('perm');
+document.querySelectorAll('[data-perm]').forEach(function(b){
+  b.addEventListener('click',function(){
+    var a=b.dataset.perm;
+    if(a==='deny'){ perm.classList.add('denied'); b.closest('.acts').style.display='none'; }
+    else{ perm.classList.add('resolved'); b.closest('.acts').innerHTML='<span style="font-size:12.5px;color:#8FE3A0">✓ '+(a==='allow'?'已允许一次':'本会话内已允许此命令')+'</span>'; }
+  });
+});
+var stopped=false;
+document.getElementById('stopbtn').addEventListener('click',function(){
+  stopped=!stopped;
+  document.getElementById('stream').classList.toggle('stopped',stopped);
+  this.innerHTML = stopped ? '↻ 继续' : '<i></i>停止';
+  this.style.color = stopped ? '#C9BCFF' : '#FFB4B0';
+  this.style.borderColor = stopped ? '#4b3f86' : '#5c2a2a';
+});
+</script>
+</body>
+</html>

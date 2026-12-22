@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方案 B · 专注单流 + ⌘K — CBWCode 主对话页</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  /* B：单列居中、无侧栏、几乎无卡片，紫色只做点缀 */
+  body{background:#0D0F13}
+  .app{background:radial-gradient(900px 420px at 50% -10%,#151824 0%,#0D0F13 62%)}
+  .topbar{height:40px;flex-basis:40px;border-bottom:0;background:transparent;padding:0 20px}
+  .brand{letter-spacing:.22em;font-size:11px;color:#8e93a3}
+  .brand .dot{background:#7C5CFF;box-shadow:none;width:6px;height:6px}
+  .crumbs{color:#4f5765}
+  .thread{padding:34px 24px 12px}
+  .thread-inner{max-width:700px}
+  .a{font-size:14.5px;color:#D8DCE5}
+  .u{font-size:16px}
+  .u .q{color:#9d8bff}
+
+  /* 工具行：无填充、无圆角卡片，仅发丝线 */
+  .tool,.group,.sub,.think{border:0;border-top:1px solid #1f242e;border-radius:0;background:transparent;margin:0}
+  .tool-h,.think-h,.group{padding:7px 2px}
+  .tool-h:hover,.group:hover{background:rgba(255,255,255,.02)}
+  .tool-b{border-top:1px solid #1f242e;padding:8px 2px 10px;max-height:200px}
+  .think-h{color:#8e93a3}
+  .think-b{border-top:1px solid #1f242e;padding:8px 2px}
+  .sub{border-left:0;padding:8px 2px}
+  .sub .r2{padding-left:17px}
+
+  .decision{padding:0 24px}
+  .decision-inner{max-width:700px}
+  .dcard{border-radius:10px;background:rgba(29,26,18,.72);border-color:#4d3d1d;margin-bottom:8px;padding:10px 12px}
+  .composer{padding:0 24px 12px}
+  .composer-inner{max-width:700px}
+  .box{border-radius:14px;background:#14171e;border-color:#2c3240;box-shadow:0 14px 40px rgba(0,0,0,.5);padding:12px 14px 9px}
+  .statusbar{background:transparent;border-top:0;height:30px;flex-basis:30px;justify-content:center;gap:16px;color:#454c59}
+  .statusbar .spacer{display:none}
+
+  /* 左右悬浮抽屉把手 */
+  .edge{position:fixed;top:50%;transform:translateY(-50%);z-index:25;display:flex;flex-direction:column;align-items:center;gap:6px;background:#12151c;border:1px solid #262b36;border-radius:20px;padding:10px 6px;font-family:var(--mono);font-size:10px;color:#717a8b;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+  .edge:hover{color:#E6E9EF;border-color:#39404e}
+  .edge.l{left:12px}
+  .edge.r{right:12px}
+  .edge .v{writing-mode:vertical-rl;letter-spacing:.18em}
+  .kbd{display:inline-block;font-family:var(--mono);font-size:10px;border:1px solid #333a47;border-bottom-width:2px;border-radius:4px;padding:0 5px;color:#8b93a3;background:#161a22}
+
+  .mk.r{top:92px;left:70px}
+  .mk.t{top:92px;left:50%;margin-left:-60px}
+  .mk.d{bottom:150px;left:50%;margin-left:-120px}
+</style>
+</head>
+<body class="v-b">
+<div class="explain" id="explain">
+  <span class="who">方案 B</span><b>专注单流 + ⌘K</b>
+  <span class="long"><b style="color:#8FE3A0">适合</b> 单人、串行、以读结果为主的会话；上手最快，最接近 Claude Code / Codex。</span>
+  <span class="long"><b style="color:#E08C86">代价</b> 并行会话、团队、变更审查都收进抽屉；能力发现依赖命令面板。</span>
+  <span class="x" onclick="document.getElementById('explain').classList.toggle('min')">收起 ⌃</span>
+</div>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span>CBWCODE</div>
+    <div class="crumbs" style="margin-left:10px">cbw-code / main / feat-ui</div>
+    <div class="spacer"></div>
+    <div class="tb-right">
+      <button class="mkbtn" onclick="document.body.classList.toggle('show-marks');this.classList.toggle('on')">结构标注</button>
+      <span style="color:#4a5260">⌘K 命令</span>
+      <span class="conn" style="color:#717a8b"><i style="background:#3FB950"></i></span>
+      <a class="navback" href="index.html">← 对照</a>
+      <div class="switch">
+        <a href="a-workbench.html">A</a>
+        <a class="on" href="b-focus.html">B</a>
+        <a href="c-ide.html">C</a>
+        <a href="d-hybrid.html">D</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="main" style="justify-content:center">
+    <section class="thread-col" style="flex:0 1 748px;max-width:748px">
+      <div class="mk t"><b>1</b> 单列 700–748</div>
+      <div class="thread">
+        <div class="thread-inner">
+
+          <div class="msg u"><span class="q">❯</span><span class="t">把 app.py 里的流式渲染拆成独立模块，先别改行为。</span></div>
+
+          <div class="msg a">
+            <p>先确认边界：<code>app.py</code> 里混了三种职责——事件分发、Widget 挂载、滚动跟随。我只抽后两项，Agent 主循环不动。</p>
+          </div>
+
+          <div class="think open">
+            <div class="think-h"><span class="ic">◐</span>Thought · 2.4s<span class="sp">收起 ⌄</span></div>
+            <div class="think-b">阅读顺序：先看 compose 结构 → 再看 <code>_send_message</code> 里的 mount 调用 → 最后确认 ctrl+o 的批量折叠是否受影响。</div>
+          </div>
+
+          <div class="tool open">
+            <div class="tool-h"><span class="ic ok">✓</span><span class="nm">Read</span><span class="arg">cbwcode/app.py</span><span class="stat">0.2s<span class="exp">⌄</span></span></div>
+            <div class="tool-b">684  def compose(self) -&gt; ComposeResult:
+685      yield Static(self._make_banner(), id="title-bar")</div>
+          </div>
+
+          <div class="group"><span class="ok">✓</span> 3 个只读操作 · 0.6s <span class="ln"></span> <span class="exp">展开 ⌄</span></div>
+
+          <div class="tool open">
+            <div class="tool-h"><span class="ic ok">✓</span><span class="nm">Edit</span><span class="arg">cbwcode/ui/stream_view.py</span><span class="stat"><span class="ok">+48</span> <span class="bad">−31</span> · 0.4s<span class="exp">⌄</span></span></div>
+            <div class="tool-b diff"><div class="hunk">@@ -1338,11 +18,7 @@</div><div class="del">-            await user_row.mount(user_bubble)</div><div class="add">+            await self.view.push_user(text)</div><div class="ctx">             self.call_after_refresh(chat.scroll_end)</div></div>
+          </div>
+
+          <div class="tool">
+            <div class="tool-h"><span class="ic warnc">◐</span><span class="nm">Bash</span><span class="arg">uv run pytest tests/test_app.py -q</span><span class="stat">运行中 3.8s<span class="exp">⌄</span></span></div>
+            <div class="tool-b">tests/test_app.py .......                                     [ 29%]</div>
+          </div>
+
+          <div class="sub">
+            <div class="r1"><span class="ok">●</span><span class="nm">explore</span><span class="desc">（查找 mount 调用点）</span><span style="margin-left:auto" class="faint">12 tools · 8.1s</span></div>
+            <div class="r2">⎿ 完成 · 5 个文件、3 处调用点 <span style="color:#A992FF">查看子会话 →</span></div>
+          </div>
+
+          <div class="msg a stream" id="stream" style="margin-top:14px">
+            <p>抽出来的 <code>StreamView</code> 负责三件事：增量文本落盘、段落封口、滚动跟随。现在把 3 处 <code>mount(streaming_label)</code> 收敛成 <code>view.delta()</code> 一个入口，行为保持不变——<span class="caret"></span></p>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="decision">
+        <div class="decision-inner">
+          <div class="mk d"><b>2</b> 决策卡（跟随单列）</div>
+          <div class="dcard" id="perm">
+            <div class="r1"><span>🔒</span><b>需要确认：Bash</b><span style="color:var(--mut);font-size:11.5px">删除构建缓存</span><span class="risk">中风险</span></div>
+            <div class="cmd">rm -rf .cache/build <span class="copy">复制</span></div>
+            <div class="why">影响 <b style="color:#D6D9E3;font-weight:500">.cache/build/</b> · 可由构建重新生成</div>
+            <div class="acts">
+              <button class="btn pri" data-perm="allow">允许一次<span class="k">↵</span></button>
+              <button class="btn" data-perm="session">本会话允许<span class="k">A</span></button>
+              <button class="btn danger" data-perm="deny">拒绝<span class="k">esc</span></button>
+            </div>
+            <div class="alt">拒绝后仍可继续：<button class="btn sm ghost">改为只读检查</button> <button class="btn sm ghost">跳过此步</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="composer">
+        <div class="composer-inner">
+          <div class="box">
+            <div class="ph">继续描述需求… 输入 <span style="font-family:var(--mono);font-size:11px">/</span> 唤出命令，<span class="kbd">⌘K</span> 打开面板</div>
+            <div class="row2">
+              <span class="chip mode">plan</span>
+              <span class="chip ctx">上下文 <b>46%</b></span>
+              <div class="right">
+                <button class="stop" id="stopbtn"><i></i>停止</button>
+                <span class="send off">↑</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="statusbar">
+        <span>⌘K 命令</span><span>·</span><span>⌘B 会话</span><span>·</span><span>⌘I 上下文</span><span>·</span><span>esc 停止</span>
+      </div>
+    </section>
+
+    <button class="edge l"><span>▤</span><span class="v">会话 4</span></button>
+    <button class="edge r"><span class="v">上下文 46%</span><span>◧</span></button>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.tool-h,.think-h,.group').forEach(function(h){
+  h.addEventListener('click',function(){ h.parentElement.classList.toggle('open'); });
+});
+var perm=document.getElementById('perm');
+document.querySelectorAll('[data-perm]').forEach(function(b){
+  b.addEventListener('click',function(){
+    var a=b.dataset.perm;
+    if(a==='deny'){ perm.classList.add('denied'); b.closest('.acts').style.display='none'; }
+    else{ perm.classList.add('resolved'); b.closest('.acts').innerHTML='<span style="font-size:12.5px;color:#8FE3A0">✓ '+(a==='allow'?'已允许一次':'本会话内已允许')+'</span>'; }
+  });
+});
+var stopped=false;
+document.getElementById('stopbtn').addEventListener('click',function(){
+  stopped=!stopped;
+  document.getElementById('stream').classList.toggle('stopped',stopped);
+  this.innerHTML = stopped ? '↻ 继续' : '<i></i>停止';
+  this.style.color = stopped ? '#C9BCFF' : '#FFB4B0';
+  this.style.borderColor = stopped ? '#4b3f86' : '#5c2a2a';
+});
+</script>
+</body>
+</html>
