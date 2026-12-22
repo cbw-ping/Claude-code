@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CBWCode 领域概念表</title>
+<link rel="stylesheet" href="assets/hljs-dark.css">
+<style>
+:root {
+  --bg: #0d1117;
+  --bg-soft: #161b22;
+  --bg-code: #1b2230;
+  --border: #2b3442;
+  --fg: #d7dde6;
+  --fg-dim: #93a1b3;
+  --accent: #58b4ff;
+  --accent-soft: #1f6feb33;
+  --warn: #e3b341;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.75 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC",
+        "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.layout { display: flex; min-height: 100vh; }
+nav.side {
+  width: 268px; flex: 0 0 268px; padding: 22px 18px 40px;
+  border-right: 1px solid var(--border); background: var(--bg-soft);
+  position: sticky; top: 0; align-self: flex-start; height: 100vh; overflow-y: auto;
+}
+nav.side .brand { font-weight: 700; font-size: 15px; letter-spacing: .3px; margin-bottom: 4px; }
+nav.side .brand small { display: block; color: var(--fg-dim); font-weight: 400; font-size: 12px; margin-top: 2px; }
+nav.side h4 { margin: 22px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--fg-dim); }
+nav.side ul { list-style: none; margin: 0; padding: 0; }
+nav.side li { margin: 2px 0; }
+nav.side li a { display: block; padding: 3px 8px; border-radius: 4px; color: var(--fg); font-size: 13px; line-height: 1.5; }
+nav.side li a:hover { background: var(--accent-soft); text-decoration: none; }
+nav.side li a.lvl3 { padding-left: 20px; color: var(--fg-dim); font-size: 12.5px; }
+nav.side li.active > a { color: var(--accent); }
+main { flex: 1; min-width: 0; padding: 36px 48px 96px; max-width: 1040px; }
+.doc-title { font-size: 13px; color: var(--fg-dim); margin-bottom: 18px; }
+h1, h2, h3, h4 { line-height: 1.35; margin: 1.6em 0 .6em; font-weight: 650; }
+h1 { font-size: 28px; margin-top: 0; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+h2 { font-size: 21px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+h3 { font-size: 17px; }
+h4 { font-size: 15px; color: var(--fg-dim); }
+p { margin: .7em 0; }
+ul, ol { padding-left: 1.6em; }
+li { margin: .25em 0; }
+blockquote {
+  margin: 1em 0; padding: .6em 1em; border-left: 3px solid var(--warn);
+  background: #1a1f27; color: var(--fg-dim);
+}
+hr { border: none; border-top: 1px solid var(--border); margin: 2.2em 0; }
+code { background: var(--bg-code); padding: .15em .4em; border-radius: 4px; font-size: 12.8px;
+  font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace; color: #e6edf3; }
+pre { background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 14px 16px; overflow-x: auto; margin: 1em 0; }
+pre code { background: none; padding: 0; font-size: 12.8px; line-height: 1.65; }
+table { border-collapse: collapse; width: 100%; margin: 1.1em 0; font-size: 13.5px; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--border); padding: 7px 11px; text-align: left; vertical-align: top; }
+th { background: #1c2430; font-weight: 600; white-space: nowrap; }
+tr:nth-child(even) td { background: #121821; }
+.mermaid-wrap { margin: 1.2em 0; padding: 16px; background: #10161f; border: 1px solid var(--border);
+  border-radius: 8px; overflow-x: auto; text-align: center; }
+.mermaid { display: inline-block; min-width: 100%; }
+.mermaid svg { max-width: 100%; height: auto; }
+.mermaid-fallback { text-align: left; }
+.mermaid-fallback::before {
+  content: "mermaid 渲染失败，以下为源码"; display: block; color: var(--warn);
+  font-size: 12px; margin-bottom: 8px;
+}
+.badge { display: inline-block; padding: 1px 8px; border: 1px solid var(--border);
+  border-radius: 999px; color: var(--fg-dim); font-size: 12px; }
+.index-grid { display: grid; gap: 16px; margin-top: 28px; }
+.card { display: block; padding: 18px 20px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--bg-soft); color: var(--fg); }
+.card:hover { border-color: var(--accent); text-decoration: none; }
+.card h3 { margin: 0 0 6px; font-size: 17px; color: var(--accent); }
+.card p { margin: 0; color: var(--fg-dim); font-size: 13.5px; }
+footer { color: var(--fg-dim); font-size: 12px; margin-top: 48px; border-top: 1px solid var(--border); padding-top: 14px; }
+@media (max-width: 900px) {
+  nav.side { display: none; }
+  main { padding: 24px 18px 72px; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav class="side">
+    <div class="brand">CBWCode 文档<small>后端行为与领域模型</small></div>
+    <h4>文档</h4>
+    <ul>
+      <li><a href="index.html">目录</a></li>
+      <li><a href="backend-flow-and-state-machine.html">后端流程与状态机</a></li>
+      <li class="active"><a href="domain-concepts.html">领域概念表</a></li>
+    </ul>
+    <h4>本文目录</h4>
+    <ul>
+        <li><a class="lvl2" href="#0-总览-概念与包含关系">0. 总览：概念与包含关系</a></li>
+        <li><a class="lvl2" href="#1-session">1. session</a></li>
+        <li><a class="lvl3" href="#1-1-定义">1.1 定义</a></li>
+        <li><a class="lvl3" href="#1-2-数据结构">1.2 数据结构</a></li>
+        <li><a class="lvl3" href="#1-3-数据来源与写入时机">1.3 数据来源与写入时机</a></li>
+        <li><a class="lvl3" href="#1-4-与运行态的关系">1.4 与运行态的关系</a></li>
+        <li><a class="lvl3" href="#1-5-边界与已知差异">1.5 边界与已知差异</a></li>
+        <li><a class="lvl2" href="#2-task">2. task</a></li>
+        <li><a class="lvl3" href="#2-1-backgroundtask-进程内后台任务">2.1 BackgroundTask（进程内后台任务）</a></li>
+        <li><a class="lvl3" href="#2-2-sharedtask-团队共享任务板">2.2 SharedTask（团队共享任务板）</a></li>
+        <li><a class="lvl3" href="#2-3-taskstop-操作的不是-task">2.3 TaskStop 操作的不是 task</a></li>
+        <li><a class="lvl3" href="#2-4-teammate-主循环里的-任务">2.4 teammate 主循环里的「任务」</a></li>
+        <li><a class="lvl3" href="#2-5-各形态对照">2.5 各形态对照</a></li>
+        <li><a class="lvl2" href="#3-team">3. team</a></li>
+        <li><a class="lvl3" href="#3-1-定义">3.1 定义</a></li>
+        <li><a class="lvl3" href="#3-2-数据结构">3.2 数据结构</a></li>
+        <li><a class="lvl3" href="#3-3-数据来源">3.3 数据来源</a></li>
+        <li><a class="lvl3" href="#3-4-成员状态">3.4 成员状态</a></li>
+        <li><a class="lvl3" href="#3-5-消息与协议">3.5 消息与协议</a></li>
+        <li><a class="lvl3" href="#3-6-与其它概念的交叉">3.6 与其它概念的交叉</a></li>
+        <li><a class="lvl2" href="#4-trace">4. trace</a></li>
+        <li><a class="lvl3" href="#4-1-定义">4.1 定义</a></li>
+        <li><a class="lvl3" href="#4-2-数据结构">4.2 数据结构</a></li>
+        <li><a class="lvl3" href="#4-3-trace_id-的继承规则">4.3 trace_id 的继承规则</a></li>
+        <li><a class="lvl3" href="#4-4-写入点">4.4 写入点</a></li>
+        <li><a class="lvl3" href="#4-5-读取点">4.5 读取点</a></li>
+        <li><a class="lvl3" href="#4-6-与-team-session-的关系">4.6 与 team / session 的关系</a></li>
+        <li><a class="lvl2" href="#5-usage">5. usage</a></li>
+        <li><a class="lvl3" href="#5-1-三种口径">5.1 三种口径</a></li>
+        <li><a class="lvl3" href="#5-2-单次用量的来源细节">5.2 单次用量的来源细节</a></li>
+        <li><a class="lvl3" href="#5-3-上下文锚点">5.3 上下文锚点</a></li>
+        <li><a class="lvl3" href="#5-4-归集到各实体的展示口径">5.4 归集到各实体的展示口径</a></li>
+        <li><a class="lvl3" href="#5-5-展示口径的两个注意点">5.5 展示口径的两个注意点</a></li>
+        <li><a class="lvl3" href="#5-6-不落盘的用量">5.6 不落盘的用量</a></li>
+        <li><a class="lvl2" href="#6-概念-结构-映射速查">6. 概念 → 结构 映射速查</a></li>
+        <li><a class="lvl2" href="#7-待确认清单">7. 待确认清单</a></li>
+    </ul>
+  </nav>
+  <main>
+    <div class="doc-title">CBWCode 领域概念表 · <span class="badge">domain-concepts.md</span></div>
+    <h1>领域概念表</h1>
+<p>本文给 <code>session</code>、<code>task</code>、<code>team</code>、<code>trace</code>、<code>usage</code> 五个概念下定义，说明它们在系统里的数据来源、包含关系，以及如何映射到实际的数据结构。</p>
+<p>依据当前仓库代码实读整理（基线 commit <code>abf0ac2</code>）。凡代码中未找到写入点、或同一名称对应多套结构的地方，均标注 <strong>待确认</strong>。</p>
+<hr>
+<h2 id="0-总览-概念与包含关系">0. 总览：概念与包含关系</h2>
+<table>
+<thead>
+<tr>
+<th>概念</th>
+<th>本质</th>
+<th>主要数据结构</th>
+<th>存放位置</th>
+<th>是否持久化</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>session</td>
+<td>一次对话生命周期的载体</td>
+<td><code>Session</code> / <code>SessionMeta</code> / <code>SessionRecord</code></td>
+<td><code>.cbwcode/sessions/</code></td>
+<td>是（TUI）</td>
+</tr>
+<tr>
+<td>task</td>
+<td>多个对象共用这个词（详见 §2）</td>
+<td><code>BackgroundTask</code> / <code>SharedTask</code> / 邮箱里的 prompt</td>
+<td>内存 / <code>&lt;team_dir&gt;/tasks.json</code></td>
+<td>部分</td>
+</tr>
+<tr>
+<td>team</td>
+<td>多智能体协作单元</td>
+<td><code>AgentTeam</code> / <code>TeammateInfo</code> / <code>Mailbox</code> / <code>MailboxMessage</code></td>
+<td><code>~/.cbwcode/teams/&lt;slug&gt;/</code></td>
+<td>是</td>
+</tr>
+<tr>
+<td>trace</td>
+<td>agent 调用树的运行时节点</td>
+<td><code>TraceNode</code> / <code>TraceManager</code></td>
+<td>内存</td>
+<td>否</td>
+</tr>
+<tr>
+<td>usage</td>
+<td>LLM 用量，三种口径</td>
+<td><code>StreamEnd</code> / <code>UsageAnchor</code> / 各类计数器字段</td>
+<td>内存 + 少量落盘字段</td>
+<td>部分</td>
+</tr>
+</tbody></table>
+<div class="mermaid-wrap"><div class="mermaid">flowchart TB
+    subgraph 持久层
+        S[Session&lt;br/&gt;.cbwcode/sessions/&amp;lt;id&amp;gt;.jsonl]
+        SM[SessionMeta&lt;br/&gt;.cbwcode/sessions/&amp;lt;id&amp;gt;.meta]
+        TR[Team&lt;br/&gt;~/.cbwcode/teams/&amp;lt;slug&amp;gt;/config.json]
+        ST[SharedTaskStore&lt;br/&gt;tasks.json]
+        MB[Mailbox&lt;br/&gt;inboxes/&amp;lt;agent_id&amp;gt;.json]
+        TP[transcripts/&amp;lt;agent_id&amp;gt;.json]
+    end
+
+    subgraph 运行态
+        CONV[ConversationManager]
+        AG[Agent]
+        BG[BackgroundTask]
+        TN[TraceNode]
+        PRG[TeammateProgress]
+        UA[UsageAnchor]
+    end
+
+    S --&gt;|从最后一个 compact_boundary 重放| CONV
+    SM --&gt;|title/summary/message_count/total_tokens| S
+    AG --&gt;|持有| CONV
+    AG --&gt;|session_id 决定溢写目录| S
+    AG --&gt;|agent_id / trace_id| TN
+    AG --&gt;|team_name 关联团队| TR
+    AG --&gt;|运行轮次| UA
+    TR --&gt;|members 1..N| TI[TeammateInfo]
+    TI --&gt;|直连| PRG
+    ST --&gt;|1..N| TASK[SharedTask]
+    MB --&gt;|每 agent 一个收件箱| TI
+    TN --&gt;|按 trace_id 成树| AG
+    BG --&gt;|包装一个 Agent| AG
+    TP --&gt;|序列化 ConversationManager| CONV
+</div></div>
+<hr>
+<h2 id="1-session">1. session</h2>
+<h3 id="1-1-定义">1.1 定义</h3>
+<p><code>session</code> 指<strong>一次对话的生命周期载体</strong>：它既是磁盘上的追加式记录文件，也是「当前会话 id」这个贯穿 agent 的标识。一个 session 对应一组消息记录，并在恢复时被还原成一个 <code>ConversationManager</code>。</p>
+<p>代码位置：<code>cbwcode/memory/session.py</code>；session id 的消费方在 <code>cbwcode/agent.py</code>。</p>
+<h3 id="1-2-数据结构">1.2 数据结构</h3>
+<table>
+<thead>
+<tr>
+<th>结构</th>
+<th>字段</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Session</code></td>
+<td><code>session_id</code>、<code>_file</code>（追加写文件句柄）、<code>meta</code>（<code>SessionMeta</code>）、<code>_sessions_dir</code></td>
+<td>活跃会话句柄</td>
+</tr>
+<tr>
+<td><code>SessionMeta</code></td>
+<td><code>id</code>、<code>title</code>、<code>summary</code>、<code>message_count</code>、<code>total_tokens</code>、<code>created_at</code>、<code>last_active</code></td>
+<td>索引信息，独立落盘</td>
+</tr>
+<tr>
+<td><code>SessionRecord</code></td>
+<td><code>role</code>、<code>content</code>、<code>timestamp</code>、<code>type</code>、<code>tool_uses</code>、<code>tool_results</code></td>
+<td>单条落盘记录</td>
+</tr>
+</tbody></table>
+<p>落盘格式：</p>
+<ul>
+<li><code>&lt;id&gt;.jsonl</code>：一行一个 <code>SessionRecord</code>，键为 <code>role</code> / <code>content</code> / <code>ts</code>（epoch 秒），<code>type</code>、<code>tool_uses</code>、<code>tool_results</code> 为空时省略。</li>
+<li><code>&lt;id&gt;.meta</code>：<code>SessionMeta</code> 的 JSON（缩进 2），每次追加消息后重写。</li>
+<li><code>&lt;id&gt;/tool-results/&lt;tool_use_id&gt;.txt</code>：工具结果的溢写文件（<code>context/manager.py::spill_dir</code>）。</li>
+</ul>
+<p>session id 格式：<code>session_&lt;YYYYmmdd_HHMMSS&gt;_&lt;4 位随机小写字母数字&gt;</code>（<code>_generate_session_id</code>）。</p>
+<p>特殊记录：<code>type = &quot;compact_boundary&quot;</code> 时 <code>role</code> 为 <code>system</code>，<code>content</code> 是 <code>{&quot;summary&quot;: ..., &quot;keep&quot;: [...]}</code>，把压缩摘要与被原样保留的尾部消息内联在一条记录里。</p>
+<h3 id="1-3-数据来源与写入时机">1.3 数据来源与写入时机</h3>
+<table>
+<thead>
+<tr>
+<th>触发</th>
+<th>写入内容</th>
+<th>代码</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>启动 / <code>/clear</code> / <code>/session new</code></td>
+<td><code>create()</code> 新 id + 空 meta 文件</td>
+<td><code>SessionManager.create</code></td>
+</tr>
+<tr>
+<td>用户发消息</td>
+<td>一条 user 消息（TUI 在 <code>_send_message</code> 内直接 append）</td>
+<td><code>app.py::_send_message</code></td>
+</tr>
+<tr>
+<td>每个 <code>TurnComplete</code> / <code>LoopComplete</code></td>
+<td><code>conversation.history[history_cursor:]</code> 的全部新消息</td>
+<td><code>app.py::_send_message</code></td>
+</tr>
+<tr>
+<td>自动/手动压缩成功</td>
+<td>一条 <code>compact_boundary</code>（用 <code>append_record</code>，不计入 <code>message_count</code>）</td>
+<td><code>_persist_compact_boundary</code> / <code>/compact</code> handler</td>
+</tr>
+<tr>
+<td>每条消息 append 后</td>
+<td>重写 <code>&lt;id&gt;.meta</code>；首条 user 消息前 50 字符作为 <code>title</code></td>
+<td><code>Session.append</code></td>
+</tr>
+<tr>
+<td><code>LoopComplete</code></td>
+<td><code>meta.total_tokens = input + output</code> 累计值</td>
+<td><code>app.py::_send_message</code></td>
+</tr>
+<tr>
+<td><code>LoopComplete</code> 之后异步</td>
+<td>调 LLM 用最近 10 条消息生成一句话摘要写入 <code>meta.summary</code></td>
+<td><code>generate_session_summary</code></td>
+</tr>
+</tbody></table>
+<p><code>meta.total_tokens</code> 赋值后并不立即单独保存，而是在随后任一次 <code>session.append</code>（会重写 meta）或摘要生成（显式 <code>meta.save</code>）时落盘。</p>
+<h3 id="1-4-与运行态的关系">1.4 与运行态的关系</h3>
+<ul>
+<li><code>Agent.session_id</code> 只影响两个派生路径：溢写目录 <code>session_dir</code>，以及压缩摘要里提示模型「完整会话记录在 <code>&lt;transcript_path&gt;</code>」的那句路径（<code>Agent._transcript_path</code>）。</li>
+<li><code>ConversationManager</code> 是内存态，<code>Session</code> 是磁盘态；两者的桥梁是 <code>SessionRecord.from_message</code> / <code>to_message</code>。</li>
+<li><strong>thinking 块不落盘</strong>：<code>from_message</code> 只序列化 <code>content</code>、<code>tool_uses</code>、<code>tool_results</code>。</li>
+<li>恢复时只从最后一个 <code>compact_boundary</code> 起重放，boundary 之前的前缀保留在磁盘但不参与重建。</li>
+</ul>
+<h3 id="1-5-边界与已知差异">1.5 边界与已知差异</h3>
+<ul>
+<li>Remote 模式创建了 <code>Session</code> 但<strong>从不写盘</strong>，因此 remote 会话不可恢复。</li>
+<li><code>/rewind</code> 只改内存 <code>conversation.history</code>，不回写 jsonl；<code>/clear</code> 新建文件而非截断。</li>
+<li><code>SessionManager.cleanup()</code> 默认删除 <code>last_active</code> 超过 30 天的会话，在 TUI 启动时调用。</li>
+<li><code>message_count</code> 是 append 次数，包含 system-reminder 形式的 user 消息（它们同样是 <code>Message</code>）。<strong>待确认</strong>统计口径是否应排除注入提示。</li>
+</ul>
+<hr>
+<h2 id="2-task">2. task</h2>
+<p>「task」在代码中对应<strong>三个互不相干的对象</strong>，理解时必须以「谁调度」为区分依据。</p>
+<h3 id="2-1-backgroundtask-进程内后台任务">2.1 BackgroundTask（进程内后台任务）</h3>
+<p>代码位置：<code>cbwcode/agents/task_manager.py</code>。</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>id</code></td>
+<td>str</td>
+<td><code>uuid4().hex[:8]</code></td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td>str</td>
+<td>展示名，缺省为 id</td>
+</tr>
+<tr>
+<td><code>agent</code></td>
+<td><code>Agent</code></td>
+<td>实际执行者（子 agent / fork / teammate）</td>
+</tr>
+<tr>
+<td><code>task</code></td>
+<td>str</td>
+<td>初始 prompt</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td>str</td>
+<td><code>running</code> / <code>completed</code> / <code>failed</code> / <code>cancelled</code></td>
+</tr>
+<tr>
+<td><code>result</code></td>
+<td>str</td>
+<td>最终文本（<code>adopt_running</code> 会拼接）</td>
+</tr>
+<tr>
+<td><code>start_time</code> / <code>end_time</code></td>
+<td>float</td>
+<td><code>time.monotonic()</code></td>
+</tr>
+<tr>
+<td><code>cancel</code></td>
+<td>callable</td>
+<td>即 <code>asyncio.Task.cancel</code></td>
+</tr>
+<tr>
+<td><code>progress</code></td>
+<td><code>ProgressInfo</code></td>
+<td><code>tool_call_count</code> / <code>input_tokens</code> / <code>output_tokens</code> / <code>last_activity</code>（其中 <code>tool_call_count</code> 与 <code>last_activity</code> 无写入点）</td>
+</tr>
+</tbody></table>
+<p>来源与流转：</p>
+<ul>
+<li>由 <code>TaskManager.launch()</code> 创建：<code>Agent</code> 工具的 <code>run_in_background=true</code>、fork 子 agent（强制后台）、in-process teammate 启动。</li>
+<li>执行体是 <code>_run_background</code>：调用 <code>agent.run_to_completion(...)</code>；结束后把 <code>agent.total_*</code> 写入 <code>progress</code>，<code>_notify_queue.put(task_id)</code>。</li>
+<li><code>poll_completed()</code> 取走完成通知 → TUI 用 <code>inject_task_notifications</code> 以 <code>&lt;task-notification&gt;</code> 形式的 user 消息注入，并自动触发一次新的 <code>_send_message(&quot;&quot;, is_notification=True)</code>。</li>
+<li><code>adopt_running()</code>：把已在跑的子任务收编为后台任务（可附部分结果）。<code>app.py::action_cancel</code> 里保留了这个分支，但 <code>_subagent_task</code> 从未被赋值，因此当前不会触发（<strong>待确认</strong>是否为未接通的功能）。</li>
+<li>查询入口：<code>/tasks</code>、<code>/tasks info &lt;id&gt;</code>、<code>/tasks cancel &lt;id&gt;</code>。</li>
+</ul>
+<h3 id="2-2-sharedtask-团队共享任务板">2.2 SharedTask（团队共享任务板）</h3>
+<p>代码位置：<code>cbwcode/teams/shared_task.py</code>。</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>id</code></td>
+<td>字符串自增序号（<code>next_id</code>）</td>
+</tr>
+<tr>
+<td><code>title</code> / <code>description</code></td>
+<td>任务标题与描述</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td><code>pending</code> / <code>in_progress</code> / <code>completed</code> / <code>blocked</code></td>
+</tr>
+<tr>
+<td><code>assignee</code></td>
+<td>指派的队员名（可为空）</td>
+</tr>
+<tr>
+<td><code>blocks</code> / <code>blocked_by</code></td>
+<td>依赖关系（互相引用的 id 列表）</td>
+</tr>
+<tr>
+<td><code>created_by</code></td>
+<td>创建者名字</td>
+</tr>
+</tbody></table>
+<p>存储：<code>&lt;team_dir&gt;/tasks.json</code>，结构为 <code>{&quot;next_id&quot;: n, &quot;tasks&quot;: [...]}</code>。写入即整体重写；<code>get</code> / <code>list_tasks</code> / <code>update</code> 前都会 <code>_load()</code> 重新读盘，以保证跨进程看到同一份表。</p>
+<p>工具映射：<code>TaskCreate</code> / <code>TaskGet</code> / <code>TaskList</code> / <code>TaskUpdate</code>（teammate 工具集中注册，见 <code>__main__.py::_build_teammate_registry</code>）。<code>TaskUpdate</code> 会用 <code>VALID_STATUSES</code>（<code>pending</code> / <code>in_progress</code> / <code>completed</code> / <code>blocked</code>）校验状态枚举，非法值返回错误结果；但存储层与流程上没有状态机约束。</p>
+<h3 id="2-3-taskstop-操作的不是-task">2.3 TaskStop 操作的不是 task</h3>
+<p><code>TaskStop</code> 的参数是 <code>teammate: str</code>，执行的是 <code>TeamManager.stop_member(name)</code>：取消 in-process handle 或 kill tmux/iTerm2 窗格。也就是说，<strong>名字里带 task，语义是「停一个队员」</strong>。它刻意接 <code>TeamManager</code> 而非 <code>TaskManager</code>，因为队员可能不在本进程的任务表里。</p>
+<h3 id="2-4-teammate-主循环里的-任务">2.4 teammate 主循环里的「任务」</h3>
+<p>teammate 没有独立的任务对象：它的「任务」就是<strong>邮箱里的一条 prompt 文本</strong>。按 backend 分两种驱动方式：</p>
+<ul>
+<li>tmux / iTerm2 窗格：独立进程走 <code>__main__._run_teammate</code>，由 <code>spawn_inprocess.py::_wait_for_next_prompt_or_shutdown</code> 把未读消息拼成下一轮 prompt，执行完发 <code>[idle]</code> 通知，空转时 0.5s 轮询；</li>
+<li><code>in-process</code>：由 lead 进程的 <code>TaskManager.launch</code> 驱动（<code>_run_background</code>），一轮结束后同样发 <code>[idle]</code>，随后在最多 60 次、每次 1 秒的窗口内轮询自己的邮箱，超时即自然结束。</li>
+</ul>
+<p>原本的 <code>p.prompt</code> 在 spawn 前被写入队友邮箱作为首个任务（窗格后端），或直接作为 <code>launch(task=...)</code> 的初始 prompt（in-process）。</p>
+<h3 id="2-5-各形态对照">2.5 各形态对照</h3>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>BackgroundTask</th>
+<th>SharedTask</th>
+<th>TaskStop 的对象</th>
+<th>teammate 的「任务」</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>调度者</td>
+<td><code>TaskManager</code></td>
+<td>团队任务板</td>
+<td><code>TeamManager</code></td>
+<td>窗格：worker 邮箱轮询；in-process：<code>TaskManager</code></td>
+</tr>
+<tr>
+<td>生命周期</td>
+<td>一次 <code>run_to_completion</code></td>
+<td>跨多轮、长期存在</td>
+<td>队员运行期间</td>
+<td>一轮对话</td>
+</tr>
+<tr>
+<td>持久化</td>
+<td>否（内存）</td>
+<td>是（<code>tasks.json</code>）</td>
+<td>否</td>
+<td>否（邮箱消息本身落盘）</td>
+</tr>
+<tr>
+<td>状态来源</td>
+<td>代码写入</td>
+<td>工具写入</td>
+<td><code>is_active</code> 字段</td>
+<td>无状态字段</td>
+</tr>
+<tr>
+<td>可否被查询</td>
+<td><code>/tasks</code></td>
+<td><code>TaskList</code></td>
+<td>队员名单</td>
+<td>无</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="3-team">3. team</h2>
+<h3 id="3-1-定义">3.1 定义</h3>
+<p><code>team</code> 是一个多智能体协作单元：一个 lead（主 agent）+ N 个 teammate，共享一张任务板，通过邮箱收发消息。团队是<strong>跨进程</strong>概念，因此配置放在用户主目录而不是项目目录。</p>
+<p>代码位置：<code>cbwcode/teams/</code>。</p>
+<h3 id="3-2-数据结构">3.2 数据结构</h3>
+<table>
+<thead>
+<tr>
+<th>结构</th>
+<th>字段</th>
+<th>落盘</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>AgentTeam</code></td>
+<td><code>name</code>（slug）、<code>lead_agent_id</code>、<code>members: list[TeammateInfo]</code>、<code>description</code>、<code>created_at</code>、<code>config_path</code>（运行时推导，不写入 JSON）</td>
+<td><code>config.json</code></td>
+</tr>
+<tr>
+<td><code>TeammateInfo</code></td>
+<td><code>name</code>、<code>agent_id</code>、<code>agent_type</code>、<code>model</code>、<code>worktree_path</code>、<code>backend_type</code>、<code>is_active</code>、<code>joined_at</code>、<code>progress</code>（运行时，不落盘）</td>
+<td>内嵌于 <code>config.json</code>（驼峰键）</td>
+</tr>
+<tr>
+<td><code>Mailbox</code></td>
+<td>目录级对象，每个 agent 一个 <code>&lt;agent_id&gt;.json</code> 收件箱 + <code>.lock</code></td>
+<td>是</td>
+</tr>
+<tr>
+<td><code>MailboxMessage</code></td>
+<td><code>from_agent</code>（JSON 键为 <code>from</code>）、<code>text</code>、<code>timestamp</code>、<code>read</code>、<code>type</code>、<code>request_id</code>、<code>approve</code></td>
+<td>是</td>
+</tr>
+<tr>
+<td><code>SharedTaskStore</code></td>
+<td><code>next_id</code> + <code>tasks</code></td>
+<td><code>tasks.json</code></td>
+</tr>
+<tr>
+<td><code>TeammateProgress</code></td>
+<td><code>name</code>、<code>team_name</code>、<code>status</code>、<code>tool_use_count</code>、<code>token_count</code>、<code>last_activity</code>、<code>recent_activities</code>（最多 5 条）、<code>spinner_verb</code>、<code>start_time</code>、<code>last_message</code>、内部锁</td>
+<td>否</td>
+</tr>
+</tbody></table>
+<p>目录布局：</p>
+<pre><code>~/.cbwcode/teams/&lt;slug&gt;/
+├── config.json              # AgentTeam（含 members）
+├── tasks.json               # SharedTaskStore
+├── inboxes/&lt;agent_id&gt;.json  # 收件箱；同名 .json.lock 为文件锁
+└── transcripts/&lt;agent_id&gt;.json  # 预留：transcript.py 的 save/load 当前仅测试调用
+</code></pre>
+<p><code>slug</code> 由 <code>_sanitize_name</code> 生成（小写、非字母数字转 <code>-</code>、压缩连续 <code>-</code>、去首尾 <code>-</code>，空则 <code>team</code>）；重名时 <code>unique_team_name</code> 追加 <code>-2</code>、<code>-3</code>。</p>
+<h3 id="3-3-数据来源">3.3 数据来源</h3>
+<ul>
+<li><code>TeamManager.create_team()</code>：建目录、写 <code>config.json</code>、<code>tasks.json.init_empty()</code>、建 <code>inboxes/</code>，并缓存到 <code>_teams</code> / <code>_task_stores</code> / <code>_mailboxes</code>。</li>
+<li><code>register_member()</code>：追加 <code>TeammateInfo</code> 到 <code>config.json</code>，同时登记 <code>AgentNameRegistry</code>（名字 → agent_id）与 <code>_teammate_team_map</code>。</li>
+<li>工作树：teammate 创建时 <code>WorktreeManager.create(&quot;team-&lt;team&gt;/&lt;name&gt;&quot;)</code>，路径写入 <code>TeammateInfo.worktree_path</code>；删团队时 <code>git worktree remove --force</code>。</li>
+<li>后端类型（<code>BackendType</code>）：<code>tmux</code>、<code>iterm2</code>、<code>in-process</code>。判定顺序（<code>detect_backend</code>）：显式要求 <code>in-process</code> 或非交互模式（如 <code>-p</code>、Remote）→ 进程内；Windows → 进程内；否则看环境变量 <code>TMUX</code> / <code>ITERM_SESSION_ID</code>，都没有则进程内。in-process 的句柄存 <code>_inprocess_handles</code>，窗格类存 <code>_pane_ids</code>。</li>
+</ul>
+<h3 id="3-4-成员状态">3.4 成员状态</h3>
+<ul>
+<li><code>is_active = True</code> 表示在跑；<code>False</code> 表示空闲/已停；<code>None</code> 表示未设置（<code>active_members()</code> 把 <code>None</code> 视为活跃）。</li>
+<li><code>set_member_idle()</code> 置 <code>False</code> 并向 lead 邮箱写一条 idle 通知。</li>
+<li><code>delete_team()</code> 要求所有成员都不是活跃状态，否则抛 <code>TeamError</code>。</li>
+</ul>
+<h3 id="3-5-消息与协议">3.5 消息与协议</h3>
+<p>消息类型（<code>teams/protocol.py</code>）：<code>text</code>、<code>shutdown_request</code>、<code>shutdown_response</code>、<code>plan_approval_request</code>、<code>plan_approval_response</code>。后四种必须带 <code>request_id</code> 才能把应答对上请求；<code>shutdown_request</code> 额外用文本前缀 <code>[shutdown]</code> 兼容旧版窗格进程。</p>
+<p>投递路径：</p>
+<ul>
+<li>lead 侧每轮开头 <code>drain_lead_mailbox()</code> 把未读消息拼成 <code>&lt;team-notification team=&quot;...&quot;&gt;...&lt;/team-notification&gt;</code> 注入为 system-reminder（<code>RemoteServer</code> 也是同一函数）。</li>
+<li>窗格 worker 侧每轮开头 <code>_inject_pending_messages()</code> 把未读消息拼成 &quot;You have new messages&quot; 注进对话；in-process 队友则由 <code>_run_background</code> 把邮箱消息拼成下一次 <code>run_to_completion</code> 的 prompt。</li>
+<li>广播（<code>to=&quot;*&quot;</code>）逐个写入成员与 lead 的收件箱并唤醒窗格。</li>
+</ul>
+<h3 id="3-6-与其它概念的交叉">3.6 与其它概念的交叉</h3>
+<ul>
+<li>team <strong>不属于</strong> session：团队成员与配置在主目录，生命周期可以跨越 lead 的会话（<code>/clear</code> 只换 session，不删团队；只有 <code>TeamDelete</code> 或 TUI 退出清理才会删）。</li>
+<li>team 与 trace：删团队时会 <code>trace_manager.remove(member.agent_id)</code>，即 trace 节点随团队回收。</li>
+<li>team 与 usage：<code>TeammateProgress.token_count</code> 是唯一按队员聚合的用量字段。</li>
+</ul>
+<hr>
+<h2 id="4-trace">4. trace</h2>
+<h3 id="4-1-定义">4.1 定义</h3>
+<p><code>trace</code> 是<strong>运行时</strong>的 agent 调用树，用来回答「这个任务一共起了哪些 agent、谁是谁的子节点、各自花了多少 token」。它不做持久化，进程退出即消失。</p>
+<p>代码位置：<code>cbwcode/agents/trace.py</code>。</p>
+<h3 id="4-2-数据结构">4.2 数据结构</h3>
+<p><code>TraceNode</code>：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>agent_id</code></td>
+<td>12 位 hex；创建后会被写回子 agent 的 <code>agent_id</code></td>
+</tr>
+<tr>
+<td><code>parent_id</code></td>
+<td>父 agent 的 <code>agent_id</code>，根节点为 <code>None</code></td>
+</tr>
+<tr>
+<td><code>trace_id</code></td>
+<td>同一次任务链共享的标识</td>
+</tr>
+<tr>
+<td><code>agent_type</code></td>
+<td>来自 agent 定义：内置 <code>Explore</code> / <code>Plan</code> / <code>general-purpose</code> / <code>Verification</code>，或代码合成的 <code>fork</code> / <code>teammate</code> / <code>worktree-agent</code></td>
+</tr>
+<tr>
+<td><code>input_tokens</code> / <code>output_tokens</code></td>
+<td>子 agent 结束时写入</td>
+</tr>
+<tr>
+<td><code>tool_call_count</code></td>
+<td>字段存在，但<strong>代码中没有写入点</strong>（<strong>待确认</strong>是否为未完成功能）</td>
+</tr>
+<tr>
+<td><code>start_time</code> / <code>end_time</code></td>
+<td><code>time.monotonic()</code></td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td><code>running</code> / <code>completed</code> / <code>failed</code></td>
+</tr>
+</tbody></table>
+<p><code>TraceManager</code>：<code>_nodes: dict[agent_id, TraceNode]</code>，方法 <code>create</code> / <code>update</code> / <code>complete</code> / <code>get</code> / <code>get_tree(trace_id)</code> / <code>remove</code> / <code>complete_all_running</code> / <code>get_total_tokens(trace_id)</code>。</p>
+<h3 id="4-3-trace_id-的继承规则">4.3 trace_id 的继承规则</h3>
+<ul>
+<li>根 agent 创建子节点时：<code>trace_id = parent.trace_id or parent.agent_id</code>。即第一个子 agent 会把父的 <code>agent_id</code> 作为整棵树的 trace_id。</li>
+<li>显式传 <code>trace_id</code> 时使用传入值。</li>
+<li>由此得到的性质：同一棵树的节点 <code>trace_id</code> 相同，但根节点自身可能还没被登记进 <code>_nodes</code>（lead 的 <code>agent_id</code> 由 <code>Agent.__init__</code> 生成，<code>TraceManager.create</code> 只为子节点建节点）。</li>
+</ul>
+<h3 id="4-4-写入点">4.4 写入点</h3>
+<p>全部集中在 <code>tools/agent_tool.py</code> 的三条路径：</p>
+<table>
+<thead>
+<tr>
+<th>路径</th>
+<th>create</th>
+<th>update(tokens)</th>
+<th>complete</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>普通子 agent（同步）</td>
+<td>有</td>
+<td>有</td>
+<td>有（<code>completed</code> / 失败时 <code>failed</code>）</td>
+</tr>
+<tr>
+<td>worktree 隔离子 agent</td>
+<td>有</td>
+<td>有</td>
+<td>有</td>
+</tr>
+<tr>
+<td>团队 teammate（含 in-process 与窗格）</td>
+<td>有</td>
+<td><strong>无</strong></td>
+<td><strong>无</strong></td>
+</tr>
+<tr>
+<td>fork 子 agent（后台）</td>
+<td>有（走普通路径）</td>
+<td>无（后台由 <code>TaskManager</code> 跑，不回写）</td>
+<td>无</td>
+</tr>
+</tbody></table>
+<p>由此产生的实际表现：teammate 与 fork 的节点会一直停留在 <code>running</code>、tokens 为 0，直到团队被删除或进程退出。</p>
+<h3 id="4-5-读取点">4.5 读取点</h3>
+<ul>
+<li><code>/trace</code>（别名 <code>/tree</code>）命令：<code>commands/handlers/trace.py</code>，只在 TUI 中注册（<code>app.py::_select_provider</code> 里 <code>create_trace_command(self.trace_manager, self.agent.agent_id)</code>）。</li>
+<li>渲染规则：按 <code>parent_id</code> 建树；<code>parent_id</code> 不在 <code>_nodes</code> 中的节点视为根；每行显示状态图标、<code>agent_id</code> 前 8 位、<code>agent_type</code>、状态、耗时、<code>↑input ↓output</code>；末尾汇总节点数与总量。</li>
+<li>Remote 模式没有注册 <code>/trace</code>。</li>
+</ul>
+<h3 id="4-6-与-team-session-的关系">4.6 与 team / session 的关系</h3>
+<ul>
+<li>与 team：teammate 的节点在 lead 进程里创建，因此只在 lead 的 <code>/trace</code> 可见；被删团队时对应节点一并移除。</li>
+<li>与 session：无结构关联。trace 不写入 jsonl，恢复会话不会恢复 trace。</li>
+<li>与 usage：<code>TraceNode.input_tokens</code> / <code>output_tokens</code> 是子 agent 的<strong>累计</strong>值快照，只在子 agent 结束那一刻写入一次。</li>
+</ul>
+<hr>
+<h2 id="5-usage">5. usage</h2>
+<h3 id="5-1-三种口径">5.1 三种口径</h3>
+<p>「usage」在代码里不是一个类，而是三层不同粒度的计数：</p>
+<table>
+<thead>
+<tr>
+<th>层</th>
+<th>载体</th>
+<th>语义</th>
+<th>来源</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>单次 API 用量</td>
+<td><code>StreamEnd(input_tokens, output_tokens, cache_read, cache_creation)</code></td>
+<td>这一次请求的实际计费量</td>
+<td><code>client.py</code> 三个实现的流末尾</td>
+</tr>
+<tr>
+<td>会话累计</td>
+<td><code>Agent.total_input_tokens</code> / <code>total_output_tokens</code></td>
+<td>本 agent 至今所有请求的累加</td>
+<td><code>Agent.run</code> 每轮 <code>+=</code></td>
+</tr>
+<tr>
+<td>上下文锚点</td>
+<td><code>ConversationManager.baseline_tokens</code> / <code>anchor_count</code></td>
+<td>上一次真实 prompt 大小 + 当时的消息数</td>
+<td><code>record_usage_anchor</code></td>
+</tr>
+</tbody></table>
+<h3 id="5-2-单次用量的来源细节">5.2 单次用量的来源细节</h3>
+<ul>
+<li>Anthropic：<code>final.usage.input_tokens</code> / <code>output_tokens</code> / <code>cache_read_input_tokens</code> / <code>cache_creation_input_tokens</code>。对 MiniMax 等兼容 provider 的 <code>message_delta.usage</code> 做降级读取（<code>message_start</code> 报 0 时用 delta 值）。</li>
+<li>OpenAI Responses：<code>input_tokens</code> <strong>包含</strong>缓存 token，因此代码返回 <code>max(input_tokens - cache_read, 0)</code>，并固定 <code>cache_creation = 0</code>。</li>
+<li>OpenAI 兼容（Chat Completions）：<code>prompt_tokens - cached_tokens</code>，<code>cache_creation = 0</code>；多数 provider 不上报 <code>cached_tokens</code>，此时 <code>cache_read</code> 为 0。</li>
+</ul>
+<p>即三种实现都保证 <code>input + cache_read</code> 可加，便于统一估算。</p>
+<h3 id="5-3-上下文锚点">5.3 上下文锚点</h3>
+<p><code>record_usage_anchor(input, output, cache_read, cache_creation)</code>：</p>
+<pre><code>baseline_tokens = input + cache_read + cache_creation + output
+anchor_count    = len(history)
+</code></pre>
+<p><code>current_tokens()</code> = 有锚点时 <code>baseline_tokens + 估算(history[anchor_count:])</code>，无锚点时对全量历史估算（字符数 / 3.5）。压缩成功（<code>replace_history</code>）会把锚点清零。</p>
+<p>这个值<strong>只</strong>用于压缩阈值判断，不对外展示。</p>
+<h3 id="5-4-归集到各实体的展示口径">5.4 归集到各实体的展示口径</h3>
+<table>
+<thead>
+<tr>
+<th>实体字段</th>
+<th>写入时机</th>
+<th>口径</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>SessionMeta.total_tokens</code></td>
+<td>TUI 每个 <code>LoopComplete</code></td>
+<td><code>agent.total_input + total_output</code>（累计）</td>
+</tr>
+<tr>
+<td><code>BackgroundTask.progress.input_tokens/output_tokens</code></td>
+<td>后台任务结束的 <code>finally</code></td>
+<td><code>agent.total_*</code>（累计）</td>
+</tr>
+<tr>
+<td><code>TraceNode.input_tokens/output_tokens</code></td>
+<td>子 agent 结束时</td>
+<td><code>sub_agent.total_*</code>（累计）</td>
+</tr>
+<tr>
+<td><code>TeammateProgress.token_count</code></td>
+<td>每次 <code>usage</code> 事件回调</td>
+<td><code>input + output</code>（累计，覆盖写）</td>
+</tr>
+<tr>
+<td><code>TeammateTree.leader_tokens</code></td>
+<td>TUI 每 0.5s 轮询</td>
+<td>lead 的 <code>total_input + total_output</code></td>
+</tr>
+<tr>
+<td><code>UsageEvent</code>（AgentEvent）</td>
+<td>每轮响应后</td>
+<td><strong>累计值</strong>，不是本轮增量</td>
+</tr>
+<tr>
+<td><code>-p</code> 的 <code>stream-json</code> <code>usage</code> 行</td>
+<td>每次 <code>UsageEvent</code></td>
+<td>累计值</td>
+</tr>
+<tr>
+<td>Remote <code>usage</code> 消息</td>
+<td>每次 <code>UsageEvent</code></td>
+<td>累计值</td>
+</tr>
+</tbody></table>
+<p>清零时机：<code>/clear</code> 显式把 <code>agent.total_input_tokens</code> / <code>total_output_tokens</code> 置 0 并新建会话；<code>replace_history</code> 只清锚点，不清累计。</p>
+<h3 id="5-5-展示口径的两个注意点">5.5 展示口径的两个注意点</h3>
+<ol>
+<li><code>/status</code> 的 <code>Token: X / context_window (pct%)</code> 用的是<strong>累计 input tokens</strong>除以 context window（<code>commands/handlers/status.py</code>），不是「当前上下文占用」。长会话里这个百分比会超过 100%，不能当作剩余空间。</li>
+<li><code>/compact</code> 的「少于 5000 无需压缩」判断同样基于累计 input（<code>commands/handlers/compact.py</code>）。</li>
+</ol>
+<h3 id="5-6-不落盘的用量">5.6 不落盘的用量</h3>
+<p><code>cache_read</code> / <code>cache_creation</code> 只在 <code>StreamEnd</code> → <code>record_usage_anchor</code> 之间使用，不写入 session、不写入 trace，因此<strong>没有可用于事后计费审计的持久化用量记录</strong>。如需账单级统计，需要另加写入点（<strong>待确认</strong>是否为规划内需求）。</p>
+<hr>
+<h2 id="6-概念-结构-映射速查">6. 概念 → 结构 映射速查</h2>
+<table>
+<thead>
+<tr>
+<th>概念</th>
+<th>结构</th>
+<th>定义位置</th>
+<th>主键</th>
+<th>生命周期</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>session</td>
+<td><code>Session</code> / <code>SessionMeta</code> / <code>SessionRecord</code></td>
+<td><code>memory/session.py</code></td>
+<td><code>session_id</code></td>
+<td>30 天（<code>cleanup</code>）</td>
+</tr>
+<tr>
+<td>session（运行态）</td>
+<td><code>ConversationManager</code> / <code>Message</code></td>
+<td><code>conversation.py</code></td>
+<td>无</td>
+<td>进程内</td>
+</tr>
+<tr>
+<td>task（后台）</td>
+<td><code>BackgroundTask</code></td>
+<td><code>agents/task_manager.py</code></td>
+<td>8 位 hex id</td>
+<td>进程内</td>
+</tr>
+<tr>
+<td>task（团队板）</td>
+<td><code>SharedTask</code></td>
+<td><code>teams/shared_task.py</code></td>
+<td>自增字符串</td>
+<td>团队存续期</td>
+</tr>
+<tr>
+<td>team</td>
+<td><code>AgentTeam</code></td>
+<td><code>teams/models.py</code></td>
+<td>slug 名</td>
+<td>直到 <code>TeamDelete</code></td>
+</tr>
+<tr>
+<td>team 成员</td>
+<td><code>TeammateInfo</code></td>
+<td><code>teams/models.py</code></td>
+<td><code>agent_id</code></td>
+<td>随团队</td>
+</tr>
+<tr>
+<td>team 消息</td>
+<td><code>MailboxMessage</code></td>
+<td><code>teams/mailbox.py</code></td>
+<td><code>request_id</code>（结构化消息）</td>
+<td>被 consume 后置 read</td>
+</tr>
+<tr>
+<td>trace</td>
+<td><code>TraceNode</code></td>
+<td><code>agents/trace.py</code></td>
+<td><code>agent_id</code>，按 <code>trace_id</code> 分组</td>
+<td>进程内</td>
+</tr>
+<tr>
+<td>usage（单次）</td>
+<td><code>StreamEnd</code></td>
+<td><code>tools/base.py</code></td>
+<td>无</td>
+<td>一次性事件</td>
+</tr>
+<tr>
+<td>usage（累计）</td>
+<td><code>Agent.total_*</code></td>
+<td><code>agent.py</code></td>
+<td><code>Agent</code> 实例</td>
+<td>进程内，<code>/clear</code> 归零</td>
+</tr>
+<tr>
+<td>usage（锚点）</td>
+<td><code>baseline_tokens</code> / <code>anchor_count</code></td>
+<td><code>conversation.py</code></td>
+<td>无</td>
+<td>压缩后清零</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="7-待确认清单">7. 待确认清单</h2>
+<ol>
+<li><code>TraceNode.tool_call_count</code> 无任何写入点，是否为未完成功能。</li>
+<li>teammate 与 fork 的 trace 节点不写 tokens、不置 <code>completed</code>，是否有意（当前 <code>/trace</code> 会长期显示 running）。</li>
+<li><code>TaskStop</code> 操作 teammate 而非 task，命名与语义不一致，是否计划拆分。</li>
+<li><code>SessionMeta.message_count</code> 是否应排除 system-reminder 类注入消息。</li>
+<li><code>/status</code> 与 <code>/compact</code> 使用累计 input tokens 作为「上下文占用」，口径是否有意为之。</li>
+<li><code>SharedTask.status</code> 只有工具层枚举校验，没有状态流转约束（如 <code>completed</code> 可直接改回 <code>pending</code>），是否需要收紧。</li>
+<li><code>usage</code> 的 cache 维度不落盘，是否需要持久化用于审计。</li>
+<li><code>TraceManager.get_total_tokens(trace_id)</code> 与 <code>complete_all_running(parent_id)</code> 在生产代码中未被调用（前者只有测试引用），是否为预留接口。</li>
+<li><code>ProgressInfo.tool_call_count</code> 与 <code>TraceNode.tool_call_count</code> 同名且同样没有写入点，是否应统一由工具执行路径累加。</li>
+<li><code>teams/transcript.py</code> 的 <code>save_transcript</code> / <code>load_transcript</code> 在生产代码中无调用点，队友会话快照能力是否尚未接入。</li>
+</ol>
+
+    <footer>由 docs/ 下的 Markdown 渲染生成 · 代码基线 commit abf0ac2</footer>
+  </main>
+</div>
+<script src="assets/hljs.js"></script>
+<script src="assets/mermaid.min.js"></script>
+<script>
+(function () {
+  function slugify(s) {
+    return s.trim().toLowerCase()
+      .replace(/<[^>]+>/g, '')
+      .replace(/[^\w\u4e00-\u9fa5]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+  if (window.hljs) {
+    document.querySelectorAll('pre code').forEach(function (el) {
+      try { window.hljs.highlightElement(el); } catch (e) {}
+    });
+  }
+  var mermaidBlocks = Array.prototype.slice.call(document.querySelectorAll('.mermaid'));
+  if (!window.mermaid) {
+    mermaidBlocks.forEach(function (b) {
+      b.classList.add('mermaid-fallback');
+      var pre = document.createElement('pre');
+      var code = document.createElement('code');
+      code.textContent = b.textContent;
+      pre.appendChild(code);
+      b.parentNode.replaceChild(pre, b);
+    });
+    return;
+  }
+  window.mermaid.initialize({
+    startOnLoad: false,
+    theme: 'dark',
+    securityLevel: 'loose',
+    themeVariables: { fontSize: '14px', fontFamily: 'inherit' },
+    flowchart: { useMaxWidth: true, htmlLabels: true },
+    sequence: { useMaxWidth: true }
+  });
+  window.mermaid.run({ querySelector: '.mermaid' }).catch(function () {
+    mermaidBlocks.forEach(function (b) {
+      if (b.getAttribute('data-processed')) return;
+      b.classList.add('mermaid-fallback');
+      var pre = document.createElement('pre');
+      var code = document.createElement('code');
+      code.textContent = b.textContent;
+      pre.appendChild(code);
+      b.parentNode.replaceChild(pre, b);
+    });
+  });
+})();
+</script>
+</body>
+</html>

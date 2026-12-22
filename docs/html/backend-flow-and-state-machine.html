@@ -1,0 +1,1210 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CBWCode 后端流程与状态机</title>
+<link rel="stylesheet" href="assets/hljs-dark.css">
+<style>
+:root {
+  --bg: #0d1117;
+  --bg-soft: #161b22;
+  --bg-code: #1b2230;
+  --border: #2b3442;
+  --fg: #d7dde6;
+  --fg-dim: #93a1b3;
+  --accent: #58b4ff;
+  --accent-soft: #1f6feb33;
+  --warn: #e3b341;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.75 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC",
+        "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.layout { display: flex; min-height: 100vh; }
+nav.side {
+  width: 268px; flex: 0 0 268px; padding: 22px 18px 40px;
+  border-right: 1px solid var(--border); background: var(--bg-soft);
+  position: sticky; top: 0; align-self: flex-start; height: 100vh; overflow-y: auto;
+}
+nav.side .brand { font-weight: 700; font-size: 15px; letter-spacing: .3px; margin-bottom: 4px; }
+nav.side .brand small { display: block; color: var(--fg-dim); font-weight: 400; font-size: 12px; margin-top: 2px; }
+nav.side h4 { margin: 22px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--fg-dim); }
+nav.side ul { list-style: none; margin: 0; padding: 0; }
+nav.side li { margin: 2px 0; }
+nav.side li a { display: block; padding: 3px 8px; border-radius: 4px; color: var(--fg); font-size: 13px; line-height: 1.5; }
+nav.side li a:hover { background: var(--accent-soft); text-decoration: none; }
+nav.side li a.lvl3 { padding-left: 20px; color: var(--fg-dim); font-size: 12.5px; }
+nav.side li.active > a { color: var(--accent); }
+main { flex: 1; min-width: 0; padding: 36px 48px 96px; max-width: 1040px; }
+.doc-title { font-size: 13px; color: var(--fg-dim); margin-bottom: 18px; }
+h1, h2, h3, h4 { line-height: 1.35; margin: 1.6em 0 .6em; font-weight: 650; }
+h1 { font-size: 28px; margin-top: 0; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+h2 { font-size: 21px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+h3 { font-size: 17px; }
+h4 { font-size: 15px; color: var(--fg-dim); }
+p { margin: .7em 0; }
+ul, ol { padding-left: 1.6em; }
+li { margin: .25em 0; }
+blockquote {
+  margin: 1em 0; padding: .6em 1em; border-left: 3px solid var(--warn);
+  background: #1a1f27; color: var(--fg-dim);
+}
+hr { border: none; border-top: 1px solid var(--border); margin: 2.2em 0; }
+code { background: var(--bg-code); padding: .15em .4em; border-radius: 4px; font-size: 12.8px;
+  font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace; color: #e6edf3; }
+pre { background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 14px 16px; overflow-x: auto; margin: 1em 0; }
+pre code { background: none; padding: 0; font-size: 12.8px; line-height: 1.65; }
+table { border-collapse: collapse; width: 100%; margin: 1.1em 0; font-size: 13.5px; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--border); padding: 7px 11px; text-align: left; vertical-align: top; }
+th { background: #1c2430; font-weight: 600; white-space: nowrap; }
+tr:nth-child(even) td { background: #121821; }
+.mermaid-wrap { margin: 1.2em 0; padding: 16px; background: #10161f; border: 1px solid var(--border);
+  border-radius: 8px; overflow-x: auto; text-align: center; }
+.mermaid { display: inline-block; min-width: 100%; }
+.mermaid svg { max-width: 100%; height: auto; }
+.mermaid-fallback { text-align: left; }
+.mermaid-fallback::before {
+  content: "mermaid 渲染失败，以下为源码"; display: block; color: var(--warn);
+  font-size: 12px; margin-bottom: 8px;
+}
+.badge { display: inline-block; padding: 1px 8px; border: 1px solid var(--border);
+  border-radius: 999px; color: var(--fg-dim); font-size: 12px; }
+.index-grid { display: grid; gap: 16px; margin-top: 28px; }
+.card { display: block; padding: 18px 20px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--bg-soft); color: var(--fg); }
+.card:hover { border-color: var(--accent); text-decoration: none; }
+.card h3 { margin: 0 0 6px; font-size: 17px; color: var(--accent); }
+.card p { margin: 0; color: var(--fg-dim); font-size: 13.5px; }
+footer { color: var(--fg-dim); font-size: 12px; margin-top: 48px; border-top: 1px solid var(--border); padding-top: 14px; }
+@media (max-width: 900px) {
+  nav.side { display: none; }
+  main { padding: 24px 18px 72px; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav class="side">
+    <div class="brand">CBWCode 文档<small>后端行为与领域模型</small></div>
+    <h4>文档</h4>
+    <ul>
+      <li><a href="index.html">目录</a></li>
+      <li class="active"><a href="backend-flow-and-state-machine.html">后端流程与状态机</a></li>
+      <li><a href="domain-concepts.html">领域概念表</a></li>
+    </ul>
+    <h4>本文目录</h4>
+    <ul>
+        <li><a class="lvl2" href="#1-运行形态与-建立连接">1. 运行形态与「建立连接」</a></li>
+        <li><a class="lvl3" href="#1-1-四种入口">1.1 四种入口</a></li>
+        <li><a class="lvl3" href="#1-2-tui-的-连接建立">1.2 TUI 的「连接建立」</a></li>
+        <li><a class="lvl3" href="#1-3-remote-的-连接建立">1.3 Remote 的「连接建立」</a></li>
+        <li><a class="lvl3" href="#1-4-非交互与-worker-的差异">1.4 非交互与 worker 的差异</a></li>
+        <li><a class="lvl2" href="#2-一次会话的完整时序-tui">2. 一次会话的完整时序（TUI）</a></li>
+        <li><a class="lvl3" href="#2-1-总览">2.1 总览</a></li>
+        <li><a class="lvl3" href="#2-2-阶段-1-用户提交">2.2 阶段 1：用户提交</a></li>
+        <li><a class="lvl3" href="#2-3-阶段-2-agent-每轮迭代-准备">2.3 阶段 2：Agent 每轮迭代（准备）</a></li>
+        <li><a class="lvl3" href="#2-4-阶段-3-流式输出与工具并发执行">2.4 阶段 3：流式输出与工具并发执行</a></li>
+        <li><a class="lvl3" href="#2-5-阶段-4-工具结果入历史">2.5 阶段 4：工具结果入历史</a></li>
+        <li><a class="lvl3" href="#2-6-阶段-5-本轮结束判定">2.6 阶段 5：本轮结束判定</a></li>
+        <li><a class="lvl3" href="#2-7-事件与前端映射">2.7 事件与前端映射</a></li>
+        <li><a class="lvl2" href="#3-工具调用与权限">3. 工具调用与权限</a></li>
+        <li><a class="lvl3" href="#3-1-执行前检查顺序">3.1 执行前检查顺序</a></li>
+        <li><a class="lvl3" href="#3-2-权限分层判定">3.2 权限分层判定</a></li>
+        <li><a class="lvl3" href="#3-3-hitl-的三种答复">3.3 HITL 的三种答复</a></li>
+        <li><a class="lvl3" href="#3-4-两条执行路径的差异">3.4 两条执行路径的差异</a></li>
+        <li><a class="lvl2" href="#4-计划审批">4. 计划审批</a></li>
+        <li><a class="lvl3" href="#4-1-plan-模式的进入与约束">4.1 Plan 模式的进入与约束</a></li>
+        <li><a class="lvl3" href="#4-2-exitplanmode-与用户审批">4.2 ExitPlanMode 与用户审批</a></li>
+        <li><a class="lvl3" href="#4-3-队内计划审批-teammate">4.3 队内计划审批（teammate）</a></li>
+        <li><a class="lvl2" href="#5-中断">5. 中断</a></li>
+        <li><a class="lvl3" href="#5-1-触发方式">5.1 触发方式</a></li>
+        <li><a class="lvl3" href="#5-2-实际后果">5.2 实际后果</a></li>
+        <li><a class="lvl2" href="#6-错误处理">6. 错误处理</a></li>
+        <li><a class="lvl2" href="#7-运行状态与转移">7. 运行状态与转移</a></li>
+        <li><a class="lvl3" href="#7-1-状态定义与转移条件">7.1 状态定义与转移条件</a></li>
+        <li><a class="lvl3" href="#7-2-附属状态机">7.2 附属状态机</a></li>
+        <li><a class="lvl2" href="#8-断线重连与消息重放">8. 断线重连与消息重放</a></li>
+        <li><a class="lvl3" href="#8-1-三个不同层面的-重放">8.1 三个不同层面的「重放」</a></li>
+        <li><a class="lvl3" href="#8-2-会话恢复重放-tui">8.2 会话恢复重放（TUI）</a></li>
+        <li><a class="lvl3" href="#8-3-remote-websocket-重连">8.3 Remote WebSocket 重连</a></li>
+        <li><a class="lvl3" href="#8-4-中断后的历史一致性">8.4 中断后的历史一致性</a></li>
+        <li><a class="lvl2" href="#9-待确认清单">9. 待确认清单</a></li>
+    </ul>
+  </nav>
+  <main>
+    <div class="doc-title">CBWCode 后端流程与状态机 · <span class="badge">backend-flow-and-state-machine.md</span></div>
+    <h1>后端流程与状态机</h1>
+<p>本文描述一次会话从建立、发送消息、流式输出、工具调用、权限与计划审批、中断，到错误处理与结束的完整时序，并给出运行状态定义、转移条件，以及断线重连与消息重放的实际行为。</p>
+<p>内容依据当前仓库代码实读整理（基线 commit <code>abf0ac2</code>），以代码实际行为为准。凡代码中未找到实现、或存在两种合理理解的地方，均标注 <strong>待确认</strong>，不做推测性描述。</p>
+<p>阅读前建议先了解两个内存对象：</p>
+<ul>
+<li><code>ConversationManager</code>（<code>cbwcode/conversation.py</code>）：纯内存的消息历史，是发给模型的唯一事实来源。</li>
+<li><code>Session</code>（<code>cbwcode/memory/session.py</code>）：磁盘上的追加式记录，见 <a href="domain-concepts.html">domain-concepts.md</a>。</li>
+</ul>
+<hr>
+<h2 id="1-运行形态与-建立连接">1. 运行形态与「建立连接」</h2>
+<h3 id="1-1-四种入口">1.1 四种入口</h3>
+<p><code>cbwcode/__main__.py::main()</code> 在 argparse 之前先拦截 <code>--teammate</code>，其余按参数分流：</p>
+<table>
+<thead>
+<tr>
+<th>入口</th>
+<th>触发方式</th>
+<th>是否长连接</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>交互式 TUI</td>
+<td><code>cbwcode</code></td>
+<td>无（进程内）</td>
+<td><code>CBWCodeApp</code>（Textual）</td>
+</tr>
+<tr>
+<td>非交互</td>
+<td><code>cbwcode -p &quot;&lt;prompt&gt;&quot;</code></td>
+<td>无</td>
+<td>一次性跑 <code>Agent.run()</code>，<code>text</code> 或 <code>stream-json</code> 输出</td>
+</tr>
+<tr>
+<td>Remote</td>
+<td><code>cbwcode --remote</code></td>
+<td>WebSocket</td>
+<td><code>RemoteServer</code>，浏览器访问 <code>http://localhost:18888</code></td>
+</tr>
+<tr>
+<td>队友 worker</td>
+<td><code>cbwcode --teammate --team-name &lt;t&gt; --agent-name &lt;n&gt;</code></td>
+<td>无（邮箱轮询）</td>
+<td>由 tmux/iTerm2 窗格或 <code>-m cbwcode</code> 拉起，非 TUI</td>
+</tr>
+</tbody></table>
+<h3 id="1-2-tui-的-连接建立">1.2 TUI 的「连接建立」</h3>
+<p>TUI 没有网络连接概念，「建立连接」对应的是<strong>选择 provider 并装配运行时</strong>：</p>
+<div class="mermaid-wrap"><div class="mermaid">flowchart TD
+    A[app.on_mount] --&gt; B{providers 数量}
+    B -- 1 --&gt; C[_select_provider]
+    B -- 多个 --&gt; D[显示 provider 列表]
+    D --&gt; E[option_selected] --&gt; C
+    C --&gt; F[create_client: 缺 API key 直接报错返回]
+    F --&gt; G[构造 PermissionChecker + RuleEngine + PathSandbox]
+    G --&gt; H[可选: 为 Bash 挂 OS 沙箱]
+    H --&gt; I[load_instructions + MemoryManager + SessionManager.cleanup]
+    I --&gt; J[SessionManager.create: 新 session_id]
+    J --&gt; K[FileHistory 绑定]
+    K --&gt; L[注册内置工具 + ToolSearch + AskUserQuestion + ExitPlanMode]
+    L --&gt; M[构造 Agent]
+    M --&gt; N[注册 Agent/TeamCreate/TeamDelete/TaskStop/SyntheticOutput]
+    N --&gt; O[team_manager / task_manager / trace_manager]
+    O --&gt; P[注册 /trace /tasks 命令]
+    P --&gt; Q[MCP 异步连接: 不阻塞 UI]
+    Q --&gt; R[startup hook]
+</div></div>
+<p>要点：</p>
+<ul>
+<li>只有一个 provider 时自动选中；多个时先渲染选择列表（<code>app.py::on_option_list_option_selected</code>）。</li>
+<li><code>create_client()</code> 缺 API key 抛 <code>AuthenticationError</code>，TUI 只显示错误，<strong>不会</strong>继续装配后续组件（<code>app.py::_select_provider</code>）。</li>
+<li>MCP 连接在后台任务中进行；用户在连接完成前发消息时，<code>_send_message</code> 会先等待 <code>_mcp_init_task</code> 并提示 &quot;Waiting for MCP servers to connect...&quot;。</li>
+<li>TUI 每次启动都会 <code>SessionManager.cleanup()</code>（默认清理 30 天未活跃的会话）并立即 <code>create()</code> 一个新会话；Remote 只 <code>create()</code>，不调用 <code>cleanup()</code>。</li>
+</ul>
+<h3 id="1-3-remote-的-连接建立">1.3 Remote 的「连接建立」</h3>
+<p><code>cbwcode/remote.py</code> 用 <code>websockets</code> 同时提供 HTTP（<code>/</code> 返回内嵌 HTML）与 WebSocket（<code>/ws</code>），其他路径返回 404，单帧上限 4 MB。启动顺序为：<code>_init_agent()</code> → <code>_init_mcp()</code> → 起服务。</p>
+<p>单个 WebSocket 连接的处理：</p>
+<ol>
+<li>加入 <code>_connections</code> 集合；</li>
+<li>广播 <code>connected</code>（含 <code>session</code> 与 <code>cwd</code>）与 <code>commands</code>（斜杠命令表）；</li>
+<li>进入读循环，处理客户端消息。</li>
+</ol>
+<p>客户端 → 服务端只有四种消息类型（<code>remote.py::_ws_handler</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>行为</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>user_message</code></td>
+<td><code>asyncio.create_task(_handle_user_message(...))</code>，不阻塞读循环</td>
+</tr>
+<tr>
+<td><code>permission_response</code></td>
+<td>按 <code>id</code> 找到 pending future 并 set_result（<code>allow</code> / <code>deny</code> / <code>allowAlways</code>）</td>
+</tr>
+<tr>
+<td><code>cancel</code></td>
+<td>设置 <code>_cancel_event</code></td>
+</tr>
+<tr>
+<td><code>ping</code></td>
+<td>广播 <code>pong</code></td>
+</tr>
+</tbody></table>
+<p>服务端 → 客户端的事件类型见 §2.7。</p>
+<h3 id="1-4-非交互与-worker-的差异">1.4 非交互与 worker 的差异</h3>
+<ul>
+<li><code>-p</code>：<code>PermissionRequest</code> 一律自动 <code>ALLOW</code>（<code>__main__.py</code>），因此不会出现人工确认；有 team 时会进入轮询，用 <code>run_to_completion</code> 处理队友回传。</li>
+<li>teammate worker：权限模式固定 <code>BYPASS</code>（<code>__main__.py::_run_teammate</code>），主循环是 <code>run_to_completion</code> + 邮箱轮询，不产生 <code>AgentEvent</code> 流。</li>
+</ul>
+<hr>
+<h2 id="2-一次会话的完整时序-tui">2. 一次会话的完整时序（TUI）</h2>
+<h3 id="2-1-总览">2.1 总览</h3>
+<div class="mermaid-wrap"><div class="mermaid">sequenceDiagram
+    autonumber
+    participant U as 用户
+    participant T as TUI app.py
+    participant A as Agent agent.py
+    participant C as LLMClient client.py
+    participant L as LLM API
+    participant P as PermissionChecker
+    participant X as 工具/MCP
+    participant S as Session jsonl
+
+    U-&gt;&gt;T: 提交输入
+    T-&gt;&gt;T: 若正在流式则取消上一次任务
+    T-&gt;&gt;A: conversation.add_user_message + session.append
+    T-&gt;&gt;A: agent.run(conversation)
+
+    loop 每轮迭代
+        A-&gt;&gt;A: turn_start hook / 消费邮箱 / 通知注入
+        A-&gt;&gt;A: pre_send hook / 构造 system prompt
+        A-&gt;&gt;A: plan、coordinator、deferred tools 提醒
+        A-&gt;&gt;A: auto_compact（接近窗口上限时）
+        A-&gt;&gt;C: stream(conversation, system, tools)
+        C-&gt;&gt;L: 请求
+        L--&gt;&gt;C: 流式增量
+        C--&gt;&gt;A: TextDelta / ThinkingDelta / ToolCall*
+        A--&gt;&gt;T: StreamText / ThinkingText / ToolUseEvent
+        Note over A,X: 非 ask 工具在流式期间并发提交执行
+        C--&gt;&gt;A: StreamEnd(usage)
+        A--&gt;&gt;T: UsageEvent（累计值）
+        alt 无工具调用
+            A-&gt;&gt;A: add_assistant_message
+            A--&gt;&gt;T: LoopComplete
+        else 有工具调用
+            A-&gt;&gt;A: add_assistant_message(tool_uses) + usage anchor
+            A-&gt;&gt;X: 执行工具（并发结果 + 顺序 ask 结果）
+            X--&gt;&gt;A: ToolResult
+            A-&gt;&gt;A: 单条溢写 + 聚合预算
+            A-&gt;&gt;A: add_tool_results_message
+            A--&gt;&gt;T: ToolResultEvent
+            A--&gt;&gt;T: TurnComplete
+        end
+    end
+    T-&gt;&gt;S: 按 history_cursor 追加本轮新消息
+</div></div>
+<h3 id="2-2-阶段-1-用户提交">2.2 阶段 1：用户提交</h3>
+<p><code>app.py::on_chat_input_submitted</code> → <code>_dispatch_command</code>：</p>
+<ol>
+<li><strong>抢占</strong>：若 <code>_streaming</code> 为真且输入不以 <code>/</code> 开头，取消当前 <code>_agent_task</code> 并提示 <code>(response interrupted)</code>。</li>
+<li><strong>斜杠命令</strong>：以 <code>/</code> 开头走命令注册表，不进 Agent 循环。</li>
+<li><strong>普通消息</strong>：<code>_agent_task = asyncio.create_task(self._send_message(text))</code>。</li>
+</ol>
+<p><code>_send_message</code> 的准备工作（顺序固定）：</p>
+<ol>
+<li><code>_refresh_skills_if_needed()</code>；</li>
+<li>MCP 未就绪则等待；</li>
+<li><code>@</code> 文件引用展开为文件内容；</li>
+<li>启动 memory recall 预取任务（与后续 LLM 调用并行，工具执行后注入）；</li>
+<li>渲染用户气泡，<code>conversation.add_user_message(text)</code>，<code>session.append(Message(role=&quot;user&quot;, ...))</code>；</li>
+<li>首次注入 MCP 指令（<code>_mcp_instructions_ok</code> 只放行一次）；</li>
+<li>记录 <code>history_cursor = len(conversation.history)</code>，用于收尾时增量落盘；</li>
+<li>挂载 AI 回复区、spinner、teammate 树，<code>_start_teammate_polling()</code>（0.5s）；</li>
+<li><code>async for event in self.agent.run(self.conversation)</code>。</li>
+</ol>
+<h3 id="2-3-阶段-2-agent-每轮迭代-准备">2.3 阶段 2：Agent 每轮迭代（准备）</h3>
+<p><code>agent.py::Agent.run()</code> 在进入循环前做三件事：注入环境上下文（<code>build_environment_context</code>）、注入长期记忆与 <code>CBWCODE.md</code>（<code>inject_long_term_memory</code>）、执行 <code>session_start</code> hook。</p>
+<p>此后每轮 <code>while True</code> 固定执行：</p>
+<table>
+<thead>
+<tr>
+<th>顺序</th>
+<th>动作</th>
+<th>代码</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td><code>iteration += 1</code>；<code>max_iterations &gt; 0</code> 且超限则 <code>ErrorEvent</code> 并 break</td>
+<td><code>Agent.run</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>turn_start</code> hook</td>
+<td><code>hook_engine.run_hooks</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>消费团队成员邮箱，消息以 <code>[Message from X]</code> 形式作为 user 消息入历史</td>
+<td><code>_consume_mailbox</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>notification_fn()</code> 取后台任务/团队回传，作为 system-reminder 入历史（仅 Remote 与 <code>-p</code> 设置该回调；TUI 用 2 秒轮询在两次请求之间注入，其中任务通知按 user 消息、团队通知按 system-reminder）</td>
+<td><code>add_system_reminder</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>pre_send</code> hook</td>
+<td><code>run_hooks</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>build_system_prompt(hook_prompts)</code></td>
+<td><code>prompts.py</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>Plan 模式：生成 plan 文件路径 + 每轮注入 plan 提醒</td>
+<td><code>build_plan_mode_reminder</code></td>
+</tr>
+<tr>
+<td>8</td>
+<td>Coordinator 模式：每轮注入调度提醒</td>
+<td><code>teams/coordinator.py</code></td>
+</tr>
+<tr>
+<td>9</td>
+<td>未发现的 deferred 工具清单提醒（提示用 ToolSearch 加载 schema）</td>
+<td><code>registry.get_deferred_tool_names</code></td>
+</tr>
+<tr>
+<td>10</td>
+<td><code>tools = registry.get_all_schemas(protocol)</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td>11</td>
+<td><code>auto_compact(...)</code>：接近上下文上限时压缩</td>
+<td><code>context/manager.py</code></td>
+</tr>
+<tr>
+<td>12</td>
+<td><code>client.stream(...)</code> 并逐事件转发</td>
+<td>见 §2.4</td>
+</tr>
+</tbody></table>
+<p>Plan 提醒的节奏（<code>prompts.py::build_plan_mode_reminder</code>）：第 1 轮注入完整版；第 2–5 轮仍是完整版（附件档位为 0）；此后每 5 轮一个档位，档位为 5 的倍数时回到完整版（即第 26–30 轮），其余轮为精简版。</p>
+<p>自动压缩（<code>context/manager.py::auto_compact</code>）的关键参数与行为：</p>
+<ul>
+<li>软阈值 = <code>context_window - 20000 - 13000</code>，低于此不压缩；</li>
+<li>硬阈值 = <code>context_window - 20000 - 3000</code>，达到即强制压缩、<strong>绕过</strong>熔断器；</li>
+<li>软硬之间走熔断器：连续失败 3 次后返回字符串 <code>&quot;自动压缩已熔断（连续失败 3 次）...&quot;</code>，由 <code>Agent.run</code> 转成 <code>ErrorEvent</code>；</li>
+<li>压缩只摘要前缀，尾部按 <code>KEEP_RECENT_TOKENS=10000</code> / <code>MIN_KEEP_MESSAGES=5</code> / <code>KEEP_MAX_TOKENS=40000</code> 原样保留；前缀小于 <code>MIN_SUMMARIZE_PREFIX_TOKENS=2000</code> 时放弃压缩；</li>
+<li>摘要调用失败会重试 3 次；遇到「prompt too long」类错误时丢弃约 1/5 的轮次分组后重试；</li>
+<li>成功后 <code>conversation.replace_history(...)</code> 清空用量锚点，并 <code>cleanup_tool_results</code> 清空溢写目录；返回 <code>CompactEvent(before_tokens, boundary)</code>。</li>
+</ul>
+<h3 id="2-4-阶段-3-流式输出与工具并发执行">2.4 阶段 3：流式输出与工具并发执行</h3>
+<p><code>client.py</code> 三个实现（<code>AnthropicClient</code> / <code>OpenAIClient</code> / <code>OpenAICompatClient</code>）都把各自的流式协议收敛成同一组事件：<code>TextDelta</code>、<code>ThinkingDelta</code>、<code>ThinkingComplete</code>、<code>ToolCallStart</code>、<code>ToolCallDelta</code>、<code>ToolCallComplete</code>、<code>StreamEnd</code>。</p>
+<p><code>StreamCollector.consume()</code> 边收集边转发：</p>
+<table>
+<thead>
+<tr>
+<th>上游事件</th>
+<th>累积到 <code>LLMResponse</code></th>
+<th>对下游产出</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>TextDelta</code></td>
+<td><code>text</code></td>
+<td><code>StreamText</code></td>
+</tr>
+<tr>
+<td><code>ThinkingDelta</code></td>
+<td>—（仅透传）</td>
+<td><code>ThinkingText</code></td>
+</tr>
+<tr>
+<td><code>ThinkingComplete</code></td>
+<td><code>thinking_blocks</code></td>
+<td>无</td>
+</tr>
+<tr>
+<td><code>ToolCallComplete</code></td>
+<td><code>tool_calls</code></td>
+<td><code>ToolUseEvent</code></td>
+</tr>
+<tr>
+<td><code>StreamEnd</code></td>
+<td><code>stop_reason</code> / tokens / cache</td>
+<td>无</td>
+</tr>
+</tbody></table>
+<p>收到 <code>ToolUseEvent</code> 时，<code>Agent.run</code> <strong>立即</strong>做一次权限预判：</p>
+<ul>
+<li><code>decision.effect == &quot;ask&quot;</code> → 放入 <code>deferred_tool_calls</code>，等流结束后顺序执行；</li>
+<li>其他（<code>allow</code> / <code>deny</code>）→ <code>executor.submit(self._execute_single_tool_direct(tc))</code>，工具在 LLM 仍在输出时就开始跑。</li>
+</ul>
+<p>流结束后 <code>executor.collect_results()</code> 用 <code>asyncio.gather(..., return_exceptions=True)</code> 收集，<strong>按提交顺序</strong>返回。</p>
+<blockquote>
+<p>注意：<code>agent.py::partition_tool_calls</code>（按 <code>is_concurrency_safe</code> 分批）在生产路径中未被调用，仅被 <code>tests/test_agent.py</code> 引用。实际行为是所有非 ask 工具一起并发提交，不区分工具是否声明为并发安全。<strong>待确认</strong>这是否为遗留实现。</p>
+</blockquote>
+<h3 id="2-5-阶段-4-工具结果入历史">2.5 阶段 4：工具结果入历史</h3>
+<p>对每个结果依次做三件事，然后一次性写入历史：</p>
+<ol>
+<li><code>_maybe_persist_or_truncate</code>：单条结果超过 <code>MAX_OUTPUT_CHARS = 50000</code> 字符时写盘到 <code>.cbwcode/sessions/&lt;session_id&gt;/tool-results/&lt;tool_use_id&gt;.txt</code>，历史里替换为前 2KB 预览 + 文件路径；写盘失败则保留原文。溢写文件被 <code>ReadFile</code> 读回的结果（<code>is_spill_readback</code>）豁免，避免「读回—再溢写」循环。</li>
+<li><code>apply_tool_result_budget</code>：一条 user 消息内所有结果合计超过 <code>AGGREGATE_CHAR_LIMIT = 200000</code> 时，从最长的开始补溢写，直到回到限额内（豁免项不参与）。</li>
+<li><code>add_tool_results_message(tool_results)</code>：一次性作为一条 user 消息入历史。</li>
+</ol>
+<p>顺序确认路径（<code>deferred_tool_calls</code>）是逐个串行：每轮 <code>async for item in self._execute_tool(tc)</code>，遇到 <code>PermissionRequest</code> 就 yield 给 UI 并 <code>await future</code>，拿到答复后继续。因此<strong>同一轮里只要第一个工具需要确认，后续工具都必须排队等它</strong>。</p>
+<h3 id="2-6-阶段-5-本轮结束判定">2.6 阶段 5：本轮结束判定</h3>
+<table>
+<thead>
+<tr>
+<th>条件</th>
+<th>行为</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>response.stop_reason == &quot;max_tokens&quot;</code> 且未升级过</td>
+<td>把 <code>max_output_tokens</code> 提到 <code>MAX_TOKENS_CEILING = 64000</code>；若已产出文本，则入历史并追加「继续」提示；<code>RetryEvent(&quot;max_tokens escalation&quot;)</code>，<code>continue</code> 重来本轮</td>
+</tr>
+<tr>
+<td><code>max_tokens</code> 且已升级</td>
+<td>最多再做 <code>MAX_OUTPUT_TOKENS_RECOVERIES = 3</code> 次恢复，每次同样入历史 + 提示 + <code>RetryEvent</code>；超过后不再恢复，走正常分支</td>
+</tr>
+<tr>
+<td>无 <code>tool_calls</code></td>
+<td>入历史 → 触发记忆提取与 consolidation → <code>turn_end</code> + <code>session_end</code> hook → <code>file_history.make_snapshot</code> → <code>LoopComplete</code> → break</td>
+</tr>
+<tr>
+<td>有 <code>tool_calls</code> 且包含 <code>ExitPlanMode</code></td>
+<td>工具照常执行、结果入历史，然后 <code>TurnComplete</code> + <code>LoopComplete</code> 并 break（不等模型再说一句）</td>
+</tr>
+<tr>
+<td>有 <code>tool_calls</code>（其他）</td>
+<td><code>turn_end</code> hook → <code>TurnComplete</code> → 进入下一轮</td>
+</tr>
+</tbody></table>
+<p>TUI 侧在 <code>TurnComplete</code> / <code>LoopComplete</code> 时把 <code>conversation.history[history_cursor:]</code> 逐条 <code>session.append</code> 落盘；<code>LoopComplete</code> 时还会写 <code>SessionMeta.total_tokens</code> 并异步生成会话摘要。<code>CompactNotification</code> 会先持久化 <code>compact_boundary</code>，再把 <code>history_cursor</code> 推进到重建后历史的末尾，避免压缩前缀重复写盘。</p>
+<h3 id="2-7-事件与前端映射">2.7 事件与前端映射</h3>
+<p><code>AgentEvent</code>（<code>agent.py</code>）→ TUI / Remote 的处理：</p>
+<table>
+<thead>
+<tr>
+<th>事件</th>
+<th>TUI</th>
+<th>Remote（WebSocket <code>type</code>）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>StreamText</code></td>
+<td>累积渲染 Markdown</td>
+<td><code>stream_text</code></td>
+</tr>
+<tr>
+<td><code>ThinkingText</code></td>
+<td>触发滚动</td>
+<td><code>thinking_text</code></td>
+</tr>
+<tr>
+<td><code>RetryEvent</code></td>
+<td>系统消息 <code>↻ Retrying: ...</code></td>
+<td><code>retry</code>（含 <code>waitMs</code>）</td>
+</tr>
+<tr>
+<td><code>ToolUseEvent</code></td>
+<td>挂 <code>ToolCallBlock</code> / <code>SubAgentBlock</code></td>
+<td><code>tool_use</code></td>
+</tr>
+<tr>
+<td><code>ToolResultEvent</code></td>
+<td>回填工具块结果</td>
+<td><code>tool_result</code>（先补发 <code>stream_end</code>）</td>
+</tr>
+<tr>
+<td><code>PermissionRequest</code></td>
+<td>内联权限组件</td>
+<td><code>permission_request</code>（带 <code>id</code>）</td>
+</tr>
+<tr>
+<td><code>TurnComplete</code></td>
+<td>落盘 + 折叠工具组 + 开新回复区</td>
+<td><code>turn_complete</code></td>
+</tr>
+<tr>
+<td><code>LoopComplete</code></td>
+<td>显示耗时；Plan 模式下弹审批</td>
+<td><code>loop_complete</code>（含 <code>elapsed</code>）</td>
+</tr>
+<tr>
+<td><code>UsageEvent</code></td>
+<td>显式忽略（<code>pass</code>）</td>
+<td><code>usage</code></td>
+</tr>
+<tr>
+<td><code>CompactNotification</code></td>
+<td>系统消息 + 持久化 boundary</td>
+<td><code>compact</code>（只发 message，不含 boundary）</td>
+</tr>
+<tr>
+<td><code>HookEvent</code></td>
+<td>系统消息</td>
+<td><code>system</code></td>
+</tr>
+<tr>
+<td><code>ErrorEvent</code></td>
+<td>红色错误消息</td>
+<td><code>error</code></td>
+</tr>
+</tbody></table>
+<p>除上表外，Remote 还会发出与连接/命令相关、不来自 <code>AgentEvent</code> 的消息：<code>connected</code>（含 <code>session</code>、<code>cwd</code>）、<code>commands</code>、<code>pong</code>、<code>clear</code>、<code>command_done</code>、<code>system</code>（文本提示）。</p>
+<hr>
+<h2 id="3-工具调用与权限">3. 工具调用与权限</h2>
+<h3 id="3-1-执行前检查顺序">3.1 执行前检查顺序</h3>
+<p>两条执行路径（<code>_execute_single_tool_direct</code> / <code>_execute_tool</code>）的前置检查顺序一致：</p>
+<ol>
+<li>工具不存在 → <code>Error: unknown tool &#39;&lt;name&gt;&#39;</code>；</li>
+<li>工具被禁用（<code>registry.is_enabled</code> 为假）→ <code>Error: tool &#39;&lt;name&gt;&#39; is disabled</code>；</li>
+<li><code>pre_tool_use</code> hook 返回拒绝 → <code>Hook rejected: &lt;reason&gt;</code>；</li>
+<li>权限判定为 <code>deny</code> → <code>Permission denied: &lt;reason&gt;</code>；</li>
+<li>权限判定为 <code>ask</code>：顺序路径询问用户，流式路径不会走到这里（已在预判阶段延迟）；</li>
+<li><code>params_model.model_validate</code> 失败 → <code>Parameter validation error: ...</code>；</li>
+<li><code>tool.execute</code> 抛异常 → <code>Tool execution error: ...</code>；</li>
+<li><code>post_tool_use</code> hook；</li>
+<li><code>ReadFile</code> 成功时记录 recovery 快照（供压缩后重建上下文）。</li>
+</ol>
+<p>第 1–4、6、7 步的失败都以 <code>is_error=True</code> 的<strong>工具结果</strong>返回给模型，不中断循环——模型可以自行换工具或改参数重试。</p>
+<h3 id="3-2-权限分层判定">3.2 权限分层判定</h3>
+<p><code>permissions/checker.py::PermissionChecker.check()</code> 按固定优先级逐层判定，任一层命中即返回：</p>
+<table>
+<thead>
+<tr>
+<th>层</th>
+<th>条件</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td>Plan 模式且工具属于 <code>Agent</code> / <code>ToolSearch</code> / <code>AskUserQuestion</code> / <code>ExitPlanMode</code>，或写的是 plan 文件</td>
+<td>allow</td>
+</tr>
+<tr>
+<td>1</td>
+<td>命令类工具且 <code>is_safe_command</code> 判定为只读</td>
+<td>allow</td>
+</tr>
+<tr>
+<td>1b</td>
+<td>命令类工具命中危险命令黑名单（如 <code>rm -rf</code>、<code>git push --force</code>）</td>
+<td><strong>deny</strong></td>
+</tr>
+<tr>
+<td>1c</td>
+<td>OS 沙箱开启且为命令类工具：按逻辑与/或、分号、管道符拆分复合命令，逐条查规则，命中 deny 则 deny，命中 ask 则 ask，否则</td>
+<td>allow</td>
+</tr>
+<tr>
+<td>2</td>
+<td>文件类工具被路径沙箱拦截（非 BYPASS 模式）</td>
+<td>ask</td>
+</tr>
+<tr>
+<td>3</td>
+<td>规则引擎（用户 / 项目 / 本地三级 YAML）</td>
+<td>allow / deny</td>
+</tr>
+<tr>
+<td>4b</td>
+<td>会话级 <code>allow-always</code> 集合（内存，前缀通配）</td>
+<td>allow</td>
+</tr>
+<tr>
+<td>4</td>
+<td>权限模式矩阵兜底</td>
+<td>allow / deny</td>
+</tr>
+<tr>
+<td>5</td>
+<td>以上都没有结论</td>
+<td><strong>ask</strong>（HITL）</td>
+</tr>
+</tbody></table>
+<p>权限模式矩阵（<code>permissions/modes.py</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>模式</th>
+<th>read</th>
+<th>write</th>
+<th>command</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>default</code></td>
+<td>allow</td>
+<td>ask</td>
+<td>ask</td>
+</tr>
+<tr>
+<td><code>acceptEdits</code></td>
+<td>allow</td>
+<td>allow</td>
+<td>ask</td>
+</tr>
+<tr>
+<td><code>plan</code></td>
+<td>allow</td>
+<td>ask</td>
+<td>ask</td>
+</tr>
+<tr>
+<td><code>bypassPermissions</code></td>
+<td>allow</td>
+<td>allow</td>
+<td>allow</td>
+</tr>
+</tbody></table>
+<p>TUI 用 <code>shift+tab</code> 在 <code>default → acceptEdits → plan → bypassPermissions</code> 之间循环（<code>_MODE_CYCLE</code>）。</p>
+<h3 id="3-3-hitl-的三种答复">3.3 HITL 的三种答复</h3>
+<p><code>PermissionRequest(tool_name, description, future)</code> 由 UI 决定答复；TUI 的内联组件提供三个选项（<code>permission_dialog.py</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>答复</th>
+<th>行为</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ALLOW</code></td>
+<td>执行工具</td>
+</tr>
+<tr>
+<td><code>ALLOW_ALWAYS</code></td>
+<td>追加一条本地持久化规则（<code>permissions.local.yaml</code>，pattern 为内容前 60 字符 + <code>*</code>），同时加入会话级放行集合，本轮立即生效</td>
+</tr>
+<tr>
+<td><code>DENY</code></td>
+<td>返回 <code>REJECTED_TOOL_RESULT</code>（&quot;The user rejected this tool use. Nothing was changed...&quot;），<code>is_error=True</code></td>
+</tr>
+</tbody></table>
+<p>描述文本由 <code>PermissionChecker.describe_tool_action</code> 生成：优先用 <code>extract_content</code> 取出的路径/命令，取不到则拼接参数摘要（单值截断 80 字符）。</p>
+<h3 id="3-4-两条执行路径的差异">3.4 两条执行路径的差异</h3>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>流式并发路径</th>
+<th>顺序确认路径</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>触发条件</td>
+<td>预判不是 <code>ask</code></td>
+<td>预判是 <code>ask</code></td>
+</tr>
+<tr>
+<td>时机</td>
+<td>LLM 仍在输出时</td>
+<td>整个流结束、其他结果已收集后</td>
+</tr>
+<tr>
+<td>并发</td>
+<td>全部一起提交</td>
+<td>逐个串行</td>
+</tr>
+<tr>
+<td><code>ask</code> 处理</td>
+<td>不可能出现（被延迟）</td>
+<td>yield <code>PermissionRequest</code> 并阻塞等待</td>
+</tr>
+<tr>
+<td>工具名/禁用/权限</td>
+<td>会二次校验（<code>allow</code>/<code>deny</code> 再判一次）</td>
+<td>同左</td>
+</tr>
+<tr>
+<td>结果顺序</td>
+<td>按提交顺序</td>
+<td>按 <code>tool_calls</code> 顺序</td>
+</tr>
+</tbody></table>
+<p>同一个工具因此可能被 <code>check()</code> 两次（预判一次、执行前一次）。判定是纯函数式读取，不产生副作用，但<strong>待确认</strong>是否需要去重。</p>
+<hr>
+<h2 id="4-计划审批">4. 计划审批</h2>
+<h3 id="4-1-plan-模式的进入与约束">4.1 Plan 模式的进入与约束</h3>
+<p>进入方式：<code>shift+tab</code> 循环到 <code>plan</code>、<code>/plan [任务]</code> 命令、或 teammate 的 <code>plan_mode_required=true</code>。<code>/plan</code> 会记住进入前的模式（<code>_pre_plan_mode</code>），以便审批时恢复。</p>
+<p>Plan 模式生效期间：</p>
+<ul>
+<li>每轮追加 plan 提醒，且提示词明确「除 plan 文件外禁止任何写入与非只读操作」；</li>
+<li>plan 文件路径由 <code>Agent._get_plan_path()</code> 惰性生成：<code>.cbwcode/plans/&lt;形容词&gt;-&lt;名词&gt;-&lt;MMDD-HHMM&gt;.md</code>，缓存在 <code>_plan_path_cache</code>；</li>
+<li>权限检查层 0 放行 <code>Agent</code> / <code>ToolSearch</code> / <code>AskUserQuestion</code> / <code>ExitPlanMode</code> 以及针对该 plan 文件的 <code>WriteFile</code> / <code>EditFile</code>；</li>
+<li>其他写入会落到模式矩阵的 <code>ask</code>，由 HITL 兜住。</li>
+</ul>
+<h3 id="4-2-exitplanmode-与用户审批">4.2 ExitPlanMode 与用户审批</h3>
+<div class="mermaid-wrap"><div class="mermaid">sequenceDiagram
+    participant M as 模型
+    participant A as Agent
+    participant T as TUI
+    participant U as 用户
+
+    M-&gt;&gt;A: tool_use: ExitPlanMode
+    A-&gt;&gt;A: 执行工具（校验处于 plan 模式且 plan 文件存在）
+    A-&gt;&gt;A: 结果入历史
+    A--&gt;&gt;T: TurnComplete + LoopComplete（本轮直接结束）
+    T-&gt;&gt;T: LoopComplete 时若 agent.plan_mode 为真
+    T-&gt;&gt;U: 渲染 InlinePlanWidget
+    U-&gt;&gt;T: 选择 YOLO / MANUAL / FEEDBACK
+    alt YOLO
+        T-&gt;&gt;A: set_permission_mode(BYPASS)
+        T-&gt;&gt;A: 发送「已退出 plan + 已批准计划全文」
+    else MANUAL
+        T-&gt;&gt;A: 恢复 _pre_plan_mode
+        T-&gt;&gt;A: 发送「已退出 plan + 已批准计划全文」
+    else FEEDBACK
+        T-&gt;&gt;A: 把用户反馈作为新消息发送（模式不变，仍在 plan）
+    end
+</div></div>
+<p>细节：</p>
+<ul>
+<li><code>ExitPlanModeTool</code> 有三个前置校验：不在 plan 模式 → 错误结果；plan 文件不存在 → 错误结果；通过则返回「本轮结束后退出」的提示文本。</li>
+<li>「本轮直接结束」由 <code>Agent.run</code> 中的 <code>exit_plan_called</code> 判断驱动，不依赖模型是否继续输出。</li>
+<li><code>FEEDBACK</code> 分支不调用 <code>set_permission_mode</code>，因此用户提交反馈后仍在 plan 模式内继续规划。</li>
+<li>重入提示：若本会话曾通过审批退出过 plan 模式（<code>_has_exited_plan_mode</code>），再次 <code>/plan</code> 且 plan 文件存在时，会注入「你已经重新进入 plan 模式，之前的计划在 …」的提醒。</li>
+</ul>
+<h3 id="4-3-队内计划审批-teammate">4.3 队内计划审批（teammate）</h3>
+<p>只对 <code>plan_mode_required=true</code> 拉起的队友生效，走邮箱而非 UI：</p>
+<ol>
+<li>队友以 <code>PermissionMode.PLAN</code> 启动（<code>AgentTool._execute_as_teammate</code> 中 <code>plan_mode_required</code> 为真时）；</li>
+<li>队友一轮结束（意味着调过 <code>ExitPlanMode</code>）后，<code>spawn_inprocess.py::_run_plan_approval</code> 读取 plan 文件全文，写入 lead 邮箱，类型 <code>plan_approval_request</code>，并置 <code>progress.status = &quot;awaiting plan approval&quot;</code>；</li>
+<li>队友每 0.5s 轮询邮箱，<strong>不设超时</strong>，只接受 <code>request_id</code> 匹配的 <code>plan_approval_response</code>；</li>
+<li>批准 → 切回 <code>DEFAULT</code> 模式并可执行；驳回 → 把反馈拼成下一轮 prompt，继续修订计划。</li>
+</ol>
+<p>适用范围限制（按当前代码）：</p>
+<ul>
+<li>这段逻辑位于 <code>spawn_inprocess.py</code>，仅被 <code>__main__._run_teammate</code>（即 tmux / iTerm2 窗格拉起的独立 worker 进程）使用。</li>
+<li>backend 为 <code>in-process</code> 的队友由 lead 进程内的 <code>TaskManager.launch</code> 驱动（<code>_run_background</code>），<strong>没有</strong>计划审批分支：一轮跑完后只发 <code>[idle]</code> 通知，并在最多 60 次、每次 1 秒的窗口内轮询自己的邮箱。</li>
+<li>因此 <code>plan_mode_required</code> 的实际效果依赖 backend 类型。<strong>待确认</strong> in-process 队友是否也应支持计划审批。</li>
+</ul>
+<hr>
+<h2 id="5-中断">5. 中断</h2>
+<h3 id="5-1-触发方式">5.1 触发方式</h3>
+<table>
+<thead>
+<tr>
+<th>方式</th>
+<th>代码</th>
+<th>语义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Esc</code></td>
+<td><code>app.py::action_cancel</code></td>
+<td>若存在运行中的子任务，先把子任务 <code>adopt_running</code> 转后台并返回；否则 <code>_agent_task.cancel()</code>。注意 <code>_subagent_task</code> 在代码中从未被赋值，该分支实际不会触发（<strong>待确认</strong>），因此当前等价于直接取消</td>
+</tr>
+<tr>
+<td><code>Ctrl+C</code>（流式中）</td>
+<td><code>app.py::action_handle_ctrl_c</code></td>
+<td>取消 <code>_agent_task</code>，提示 <code>(response interrupted)</code>，立即 <code>_finish_streaming()</code></td>
+</tr>
+<tr>
+<td>流式中提交新消息</td>
+<td><code>on_chat_input_submitted</code></td>
+<td>取消旧任务 → <code>_finish_streaming()</code> → 用新消息开新任务</td>
+</tr>
+<tr>
+<td>Remote <code>cancel</code> 消息</td>
+<td><code>remote.py::_handle_user_message</code></td>
+<td>置位 <code>_cancel_event</code>，事件转发循环 <code>break</code></td>
+</tr>
+</tbody></table>
+<h3 id="5-2-实际后果">5.2 实际后果</h3>
+<ul>
+<li>TUI 取消的是 <strong>asyncio 任务</strong>：<code>CancelledError</code> 在 <code>async for</code> 处抛出，<code>_send_message</code> 的 <code>except asyncio.CancelledError</code> 渲染已累积文本 + <code>*[cancelled]*</code>，<code>finally</code> 中 <code>_finish_streaming()</code> 复位 spinner、teammate 轮询等。</li>
+<li><strong>未落盘</strong>：中断时正在生成的 assistant 消息没有机会 <code>add_assistant_message</code>，因此不进入历史（UI 上仍显示为已中断的文本）。</li>
+<li><strong>已入历史的悬空 tool_use</strong>：若中断发生在「assistant 消息（含 tool_uses）已入历史、tool_results 尚未入历史」之间，历史里会留下没有结果的工具调用。下次请求前由 <code>ensure_tool_pairing</code> 补一条 <code>is_error=True</code> 的 <code>INTERRUPTED_TOOL_RESULT</code>，<strong>只作用于本次请求</strong>，不写回历史。</li>
+<li><strong>已提交的工具任务不保证停止</strong>：<code>StreamingExecutor.submit</code> 创建的 <code>asyncio.Task</code> 在取消时没有被显式 <code>cancel()</code>（代码中无对应调用）。<strong>待确认</strong>这是否有意——影响是中断后某些工具（如写文件、Bash）可能仍继续执行到结束。</li>
+<li>Remote 的 <code>cancel</code> 只停止事件转发，<strong>不取消</strong> <code>agent.run()</code> 的 asyncio 任务，与 TUI 不同；转发循环退出后 <code>agent</code> 的异步生成器被关闭。</li>
+<li><code>AskUserQuestion</code> 工具自带 300 秒超时，超时返回 &quot;User did not respond within 5 minutes&quot;。</li>
+</ul>
+<hr>
+<h2 id="6-错误处理">6. 错误处理</h2>
+<table>
+<thead>
+<tr>
+<th>错误来源</th>
+<th>触发点</th>
+<th>表现</th>
+<th>是否中断循环</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>鉴权失败</td>
+<td><code>create_client</code> / 各 client 的 <code>AuthenticationError</code></td>
+<td>装配阶段直接报错，TUI 只显示错误</td>
+<td>是（无法启动）</td>
+</tr>
+<tr>
+<td>限流</td>
+<td><code>client.py</code> 转成 <code>RateLimitError</code>（带 <code>retry_after</code>）</td>
+<td>冒泡到 UI；<code>error</code> 消息 / 红色文本</td>
+<td>是（本轮结束）</td>
+</tr>
+<tr>
+<td>网络错误</td>
+<td>转成 <code>NetworkError</code></td>
+<td>同上</td>
+<td>是</td>
+</tr>
+<tr>
+<td>API 状态码错误</td>
+<td>转成 <code>LLMError(&quot;API error (&lt;code&gt;): ...&quot;)</code></td>
+<td>同上</td>
+<td>是</td>
+</tr>
+<tr>
+<td>输出长度超限</td>
+<td><code>stop_reason == &quot;max_tokens&quot;</code></td>
+<td><code>RetryEvent</code>，先提升上限，再最多 3 次续写</td>
+<td>否（重试）</td>
+</tr>
+<tr>
+<td>迭代超上限</td>
+<td><code>max_iterations &gt; 0</code> 且超限</td>
+<td><code>ErrorEvent(&quot;Agent reached maximum iterations (...)&quot;)</code></td>
+<td>是</td>
+</tr>
+<tr>
+<td>压缩失败</td>
+<td><code>auto_compact</code> 返回字符串</td>
+<td><code>ErrorEvent</code>（TUI 显示压缩失败消息）</td>
+<td>否</td>
+</tr>
+<tr>
+<td>压缩熔断</td>
+<td>软硬阈值之间且连续失败 3 次</td>
+<td><code>ErrorEvent(&quot;自动压缩已熔断...&quot;)</code></td>
+<td>否</td>
+</tr>
+<tr>
+<td>未知/禁用工具</td>
+<td>执行前检查</td>
+<td>错误工具结果</td>
+<td>否</td>
+</tr>
+<tr>
+<td>参数校验失败</td>
+<td><code>model_validate</code></td>
+<td><code>Parameter validation error: ...</code></td>
+<td>否</td>
+</tr>
+<tr>
+<td>工具执行异常</td>
+<td><code>tool.execute</code></td>
+<td><code>Tool execution error: ...</code></td>
+<td>否</td>
+</tr>
+<tr>
+<td>Hook 拒绝</td>
+<td><code>pre_tool_use</code> 且 <code>hook.reject</code></td>
+<td><code>Hook rejected: ...</code></td>
+<td>否</td>
+</tr>
+<tr>
+<td>用户拒绝</td>
+<td>HITL <code>DENY</code></td>
+<td><code>REJECTED_TOOL_RESULT</code></td>
+<td>否</td>
+</tr>
+<tr>
+<td>斜杠命令异常</td>
+<td>handler 抛异常</td>
+<td>TUI <code>命令执行失败: ...</code>；Remote <code>Command error: ...</code></td>
+<td>否</td>
+</tr>
+<tr>
+<td>后台任务异常</td>
+<td><code>_run_background</code></td>
+<td><code>status=&quot;failed&quot;</code>，结果 <code>Error: ...</code>，经通知回传</td>
+<td>否（主循环不受影响）</td>
+</tr>
+</tbody></table>
+<p><code>Agent.run()</code> 自身<strong>没有</strong>针对 <code>LLMError</code> 的 try/except，异常直接冒到调用方：</p>
+<ul>
+<li>TUI：<code>_send_message</code> 捕获 <code>LLMError</code> → <code>_show_error(str(e))</code>；</li>
+<li>Remote：<code>_handle_user_message</code> 捕获 <code>Exception</code> → 广播 <code>error</code>；</li>
+<li><code>-p</code>：<code>_run_prompt</code> 没有包裹异常处理，<code>LLMError</code> 会从 <code>asyncio.run</code> 抛出（进程以 traceback 退出）。<strong>待确认</strong>是否符合预期。</li>
+</ul>
+<p>一个容易忽略的行为：流式中途抛错时，已产出的文本只存在于 UI 的 <code>accumulated_text</code> 里，<strong>不会</strong>入历史；后续轮次的模型看不到这段内容。</p>
+<hr>
+<h2 id="7-运行状态与转移">7. 运行状态与转移</h2>
+<p>状态按「谁在等待」分两类：<code>Prepare</code> / <code>Streaming</code> / <code>ToolRunning</code> / <code>Compacting</code> 由 Agent 主循环推进；<code>AwaitingPermission</code> / <code>AwaitingPlanApproval</code> 由调用方（TUI / Remote / lead）阻塞等待 future 或用户输入，<code>Interrupted</code> 由取消信号进入。</p>
+<div class="mermaid-wrap"><div class="mermaid">stateDiagram-v2
+    [*] --&gt; Idle
+    Idle --&gt; Prepare: 用户提交普通消息
+    Prepare --&gt; Compacting: token 估算 ≥ 软阈值
+    Compacting --&gt; Prepare: 摘要成功并 replace_history
+    Compacting --&gt; Error: 摘要失败 / 熔断
+    Prepare --&gt; Streaming: 发出 LLM 请求
+    Streaming --&gt; ToolRunning: 收到 ToolCallComplete（非 ask，已在流式期间并发提交）
+    Streaming --&gt; ToolRunning: 流结束后执行 deferred（ask）工具
+    Streaming --&gt; Completed: 流结束且无 tool_calls
+    Streaming --&gt; Interrupted: Esc / Ctrl+C / 新消息抢占
+    Streaming --&gt; Error: LLMError / max_iterations 超限
+    ToolRunning --&gt; AwaitingPermission: 工具判定为 ask
+    AwaitingPermission --&gt; ToolRunning: ALLOW / ALLOW_ALWAYS / DENY
+    ToolRunning --&gt; Prepare: 结果入历史，进入下一轮
+    ToolRunning --&gt; Completed: 本轮包含 ExitPlanMode
+    ToolRunning --&gt; Interrupted: 任务被取消
+    AwaitingPermission --&gt; Interrupted: 任务被取消
+    Completed --&gt; AwaitingPlanApproval: TUI 且处于 plan 模式
+    AwaitingPlanApproval --&gt; Idle: YOLO / MANUAL / FEEDBACK
+    Completed --&gt; Idle
+    Error --&gt; Idle
+    Interrupted --&gt; Idle
+</div></div>
+<h3 id="7-1-状态定义与转移条件">7.1 状态定义与转移条件</h3>
+<table>
+<thead>
+<tr>
+<th>状态</th>
+<th>定义</th>
+<th>进入条件</th>
+<th>退出条件</th>
+<th>关键代码</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Idle</strong></td>
+<td>没有运行中的请求；输入可用</td>
+<td>启动、上一轮完成/中断/报错后</td>
+<td>用户提交普通消息</td>
+<td><code>app.py::on_chat_input_submitted</code></td>
+</tr>
+<tr>
+<td><strong>Prepare</strong></td>
+<td>每轮迭代的准备阶段：hook、邮箱、提醒、压缩判定</td>
+<td>循环进入新一轮</td>
+<td><code>auto_compact</code> 返回后发请求</td>
+<td><code>Agent.run</code> 循环体</td>
+</tr>
+<tr>
+<td><strong>Compacting</strong></td>
+<td>调用 LLM 生成摘要并重建历史</td>
+<td>估算 token ≥ 软阈值（或手动 <code>/compact</code>）</td>
+<td>成功 → <code>replace_history</code> 回到 Prepare；失败/熔断 → Error 事件</td>
+<td><code>context/manager.py::auto_compact</code></td>
+</tr>
+<tr>
+<td><strong>Streaming</strong></td>
+<td>正在接收 LLM 流式事件</td>
+<td>发出请求</td>
+<td>流结束（<code>StreamEnd</code>）或异常</td>
+<td><code>client.stream</code> + <code>StreamCollector</code></td>
+</tr>
+<tr>
+<td><strong>ToolRunning</strong></td>
+<td>工具执行中（并发或串行）</td>
+<td>收到 <code>ToolCallComplete</code></td>
+<td>所有结果收集并入历史</td>
+<td><code>StreamingExecutor</code> / <code>_execute_tool</code></td>
+</tr>
+<tr>
+<td><strong>AwaitingPermission</strong></td>
+<td>等待用户对 <code>ask</code> 工具表态</td>
+<td>顺序路径判定 <code>ask</code> 并 yield <code>PermissionRequest</code></td>
+<td>三种答复任一兑现 future</td>
+<td><code>agent.py</code> + <code>permission_dialog.py</code></td>
+</tr>
+<tr>
+<td><strong>AwaitingPlanApproval</strong></td>
+<td>等待计划审批</td>
+<td><code>LoopComplete</code> 且 <code>agent.plan_mode</code> 为真</td>
+<td>用户选择三个选项之一</td>
+<td><code>app.py::_show_plan_approval</code></td>
+</tr>
+<tr>
+<td><strong>Interrupted</strong></td>
+<td>任务被取消</td>
+<td><code>_agent_task.cancel()</code> / Remote <code>cancel</code></td>
+<td><code>_finish_streaming()</code> 执行完</td>
+<td><code>action_cancel</code> / <code>action_handle_ctrl_c</code></td>
+</tr>
+<tr>
+<td><strong>Error</strong></td>
+<td>本轮以错误结束</td>
+<td><code>ErrorEvent</code> 或异常冒泡</td>
+<td>UI 展示后回到 Idle</td>
+<td><code>_show_error</code> / <code>error</code> 广播</td>
+</tr>
+<tr>
+<td><strong>Completed</strong></td>
+<td>本轮自然结束</td>
+<td>无工具调用，或 <code>ExitPlanMode</code> 提前收尾</td>
+<td><code>LoopComplete</code> 处理完</td>
+<td><code>Agent.run</code></td>
+</tr>
+</tbody></table>
+<p>补充约束：</p>
+<ul>
+<li><code>TurnComplete</code> 不等于结束，只是「一轮工具循环完成」；只有 <code>LoopComplete</code> 才代表整个 <code>agent.run()</code> 结束。</li>
+<li>TUI 的 <code>_streaming</code> 与 Remote 的 <code>_streaming</code> 是两个独立布尔量，分别把「同一时间只允许一个请求」。Remote 在 <code>_streaming</code> 期间收到 <code>user_message</code> 会<strong>静默丢弃</strong>（直接 return，无提示）。</li>
+<li><code>/clear</code>、<code>/session new|resume</code> 会重建 <code>ConversationManager</code> 并把 <code>agent._loop_count</code> 归零，但不会中断正在运行的任务（<strong>待确认</strong>是否需要先取消）。</li>
+</ul>
+<h3 id="7-2-附属状态机">7.2 附属状态机</h3>
+<p><strong>权限模式</strong>（<code>PermissionMode</code>）</p>
+<div class="mermaid-wrap"><div class="mermaid">stateDiagram-v2
+    [*] --&gt; default: 启动（config.yaml / --mode）
+    default --&gt; acceptEdits: shift+tab
+    acceptEdits --&gt; plan: shift+tab 或 /plan
+    plan --&gt; bypassPermissions: shift+tab
+    bypassPermissions --&gt; default: shift+tab
+    plan --&gt; bypassPermissions: 计划审批选 YOLO
+    plan --&gt; default: 计划审批选 MANUAL（恢复到进入前模式）
+    default --&gt; plan: teammate plan_mode_required
+    plan --&gt; default: 队友计划被 lead 批准
+</div></div>
+<p><strong>压缩熔断器</strong>（<code>CompactCircuitBreaker</code>）：<code>closed</code>（<code>consecutive_failures &lt; 3</code>）→ 失败累加；达到 3 次进入 <code>open</code>，软阈值区间内跳过自动压缩；一次成功即清零回到 <code>closed</code>。硬阈值区间不受熔断影响。</p>
+<p><strong>后台任务</strong>（<code>BackgroundTask.status</code>，<code>agents/task_manager.py</code>）：<code>running</code> → <code>completed</code> / <code>failed</code> / <code>cancelled</code>。<code>cancel()</code> 仅对 <code>running</code> 有效；结束状态经 <code>_notify_queue</code> 推给 <code>poll_completed()</code>，再由 <code>inject_task_notifications</code> 回注为 system-reminder。</p>
+<p><strong>共享任务板</strong>（<code>SharedTask.status</code>，<code>teams/shared_task.py</code>）：取值为 <code>pending</code> / <code>in_progress</code> / <code>completed</code> / <code>blocked</code>。存储层不校验，<code>TaskUpdate</code> 工具层用 <code>VALID_STATUSES</code> 校验枚举、非法值返回错误结果；<strong>没有状态机约束</strong>，任意合法状态之间可互相跳转（<strong>待确认</strong>是否需要约束）。</p>
+<p><strong>队员进度</strong>（<code>TeammateProgress.status</code>）：<code>running</code> / <code>idle</code> / <code>awaiting plan approval</code> / <code>completed</code> / <code>failed</code> / <code>stopped</code>。TUI 的 teammate 树每 0.5s 读取一次。</p>
+<hr>
+<h2 id="8-断线重连与消息重放">8. 断线重连与消息重放</h2>
+<h3 id="8-1-三个不同层面的-重放">8.1 三个不同层面的「重放」</h3>
+<table>
+<thead>
+<tr>
+<th>层面</th>
+<th>是否存在</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>会话恢复重放</td>
+<td>有</td>
+<td><code>/session resume &lt;id&gt;</code> 从 jsonl 重建历史</td>
+</tr>
+<tr>
+<td>工具配对补位</td>
+<td>有</td>
+<td>发请求前 <code>ensure_tool_pairing</code> 修补悬空 <code>tool_use</code></td>
+</tr>
+<tr>
+<td>WebSocket 断线重放</td>
+<td><strong>没有</strong></td>
+<td>后端不保存每个连接的历史，重连不补发</td>
+</tr>
+</tbody></table>
+<h3 id="8-2-会话恢复重放-tui">8.2 会话恢复重放（TUI）</h3>
+<p><code>SessionManager.resume(session_id)</code> 的行为（<code>memory/session.py</code>）：</p>
+<ol>
+<li>逐行读 <code>&lt;id&gt;.jsonl</code>，无法解析或缺少 <code>role</code> 的行跳过（兼容旧格式）；</li>
+<li>找到<strong>最后一个</strong> <code>compact_boundary</code> 记录，只从它开始重放；其之前的原始前缀保留在磁盘但不再重放；</li>
+<li>boundary 展开为「一条 <code>user</code> 摘要消息（带&quot;本次会话延续自之前的对话…&quot;前缀）+ 原样保留的 keep 尾部」；</li>
+<li>没有 boundary 时全量重放；</li>
+<li>恢复后 <code>ConversationManager</code> 直接装载这些消息，<code>session.meta.message_count</code> 沿用旧值，jsonl 以追加方式重新打开。</li>
+</ol>
+<p>与重放相关的注意点：</p>
+<ul>
+<li><strong>thinking 块不落盘</strong>，恢复后历史里没有思考内容（其 signature 只在同一轮工具循环内需要）。</li>
+<li>恢复出来的历史可能含中断留下的悬空 <code>tool_use</code>，代码注释明确交由 <code>ensure_tool_pairing</code> 处理，不在恢复时截断。</li>
+<li>TUI 的恢复渲染（<code>_render_restored_messages</code>）只画 <code>role</code> 为 user/assistant 且 <code>content</code> 非空的消息，<strong>跳过</strong>带 <code>tool_results</code> 的消息与空内容消息；工具调用块、结果、耗时不会重绘。</li>
+<li>jsonl 是<strong>追加式</strong>：<code>/rewind</code> 只回退内存里的 <code>conversation.history</code>（并可选恢复文件快照），不回写 jsonl；<code>/clear</code> 会新建 session 文件而不是截断旧文件。</li>
+<li>Remote 模式虽然创建了 <code>Session</code>，但<strong>从不调用 <code>session.append</code></strong>，因此 remote 会话不落盘、也无法用 <code>/session resume</code> 恢复（<code>remote.py</code> 中无任何写入点）。<strong>待确认</strong>是否为有意设计。</li>
+</ul>
+<h3 id="8-3-remote-websocket-重连">8.3 Remote WebSocket 重连</h3>
+<p>前端（内嵌在 <code>web_content.py</code> 的脚本）行为：</p>
+<ul>
+<li><code>connect()</code> 建立 <code>ws://&lt;host&gt;/ws</code>；<code>onopen</code> 后每 10 秒发一次 <code>ping</code>；</li>
+<li><code>onclose</code> 显示 &quot;Reconnecting...&quot; 并在 3 秒后再次 <code>connect()</code>（无上限、无退避）；</li>
+<li>支持 <code>replay_user</code> / <code>replay_assistant</code> 两种消息：分别按用户气泡、助手 Markdown 渲染。</li>
+</ul>
+<p>后端行为（<code>remote.py</code>）：</p>
+<ul>
+<li><strong>连接即广播</strong>：<code>_ws_handler</code> 把 <code>connected</code> 与 <code>commands</code> 通过 <code>_broadcast</code> 发给<strong>所有</strong>连接，因此已有客户端会重复收到一份；</li>
+<li><strong>不保存 per-connection 状态</strong>：没有消息队列、序号、游标，也没有历史缓冲；</li>
+<li><strong>不发送 <code>replay_*</code></strong>：全仓库中 <code>replay_user</code> / <code>replay_assistant</code> 只出现在 <code>web_content.py</code> 的处理分支里，后端没有任何发送点。</li>
+</ul>
+<p>结论（当前代码的实际表现）：</p>
+<ol>
+<li>断线重连后只能拿到 <code>connected</code> 与 <code>commands</code>，<strong>之前的多轮对话不会补发</strong>，页面保持空白直到用户重新发消息；</li>
+<li>若断线发生在流式输出中途，重连后只能收到<strong>重连之后</strong>广播的后续增量；断线期间的事件与已发送片段丢失；</li>
+<li>多个浏览器标签共享同一个 <code>conversation</code> 与同一个 <code>agent</code>，所有客户端收到同一份广播；任一客户端发消息都会推动同一个会话（Remote 只支持单会话）；</li>
+<li><code>cancel</code> 只置位 <code>_cancel_event</code>，若此时没有在跑的请求则该信号无效果，且下一次请求会重新创建事件对象；</li>
+<li>应用层心跳只用于保活，不携带序号，无法据此检测丢帧。</li>
+</ol>
+<p><strong>待确认</strong>：前端已实现的 <code>replay_*</code> 分支是否指向一个尚未完成的后端补发功能；若是，需要后端在连接建立时按 <code>conversation.history</code> 生成 <code>replay_user</code> / <code>replay_assistant</code> 序列。</p>
+<h3 id="8-4-中断后的历史一致性">8.4 中断后的历史一致性</h3>
+<ul>
+<li>悬空 <code>tool_use</code> 不写回历史，只在发请求前补位，因此多次中断不会让历史不断膨胀出伪造结果。</li>
+<li>被拒绝的工具用 <code>REJECTED_TOOL_RESULT</code> 明确声明「未产生任何改动」；被中断的工具用 <code>INTERRUPTED_TOOL_RESULT</code> 明确声明「可能已执行也可能没有」，要求模型自行核实。两者措辞差异是有意的：一个可以断言无副作用，另一个不能。</li>
+</ul>
+<hr>
+<h2 id="9-待确认清单">9. 待确认清单</h2>
+<ol>
+<li><code>partition_tool_calls</code> 未被生产路径使用，是否应改为按 <code>is_concurrency_safe</code> 分批执行。</li>
+<li><code>StreamingExecutor</code> 提交的工具任务在中断时未被取消，是否应随任务一起取消。</li>
+<li>Remote 模式的 <code>cancel</code> 不取消 <code>agent.run()</code> 任务（与 TUI 不一致）。</li>
+<li>Remote 前端 <code>replay_user</code> / <code>replay_assistant</code> 后端无发送点，是否为未完成功能。</li>
+<li>Remote 模式不把消息写入 <code>Session</code>，导致无法恢复；是否有意。</li>
+<li><code>/session resume</code> 在 Remote 下会因 <code>ctx.config</code> 缺少 <code>set_session</code> / <code>set_conversation</code> / <code>render_restored</code> 回调而抛 <code>KeyError</code>（被捕获后显示 <code>Command error: ...</code>），是否需要支持。</li>
+<li><code>-p</code> 非交互模式未捕获 <code>LLMError</code>，异常会直接从 <code>asyncio.run</code> 抛出。</li>
+<li>同一工具在一轮内可能被 <code>check()</code> 两次（预判 + 执行前），是否需要缓存判定结果。</li>
+<li>Remote 模式下 <code>/plan</code> 属于 <code>LOCAL_UI</code> 命令但仅处理 <code>clear</code> / <code>compact</code>，实际返回 &quot;not fully supported&quot;，即无法在浏览器里走计划审批流程。</li>
+<li><code>app.py</code> 中 <code>_subagent_task</code> 从未被赋值，Esc 分支里的 <code>adopt_running</code>（把子任务转后台）实际不可达。</li>
+</ol>
+
+    <footer>由 docs/ 下的 Markdown 渲染生成 · 代码基线 commit abf0ac2</footer>
+  </main>
+</div>
+<script src="assets/hljs.js"></script>
+<script src="assets/mermaid.min.js"></script>
+<script>
+(function () {
+  function slugify(s) {
+    return s.trim().toLowerCase()
+      .replace(/<[^>]+>/g, '')
+      .replace(/[^\w\u4e00-\u9fa5]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+  if (window.hljs) {
+    document.querySelectorAll('pre code').forEach(function (el) {
+      try { window.hljs.highlightElement(el); } catch (e) {}
+    });
+  }
+  var mermaidBlocks = Array.prototype.slice.call(document.querySelectorAll('.mermaid'));
+  if (!window.mermaid) {
+    mermaidBlocks.forEach(function (b) {
+      b.classList.add('mermaid-fallback');
+      var pre = document.createElement('pre');
+      var code = document.createElement('code');
+      code.textContent = b.textContent;
+      pre.appendChild(code);
+      b.parentNode.replaceChild(pre, b);
+    });
+    return;
+  }
+  window.mermaid.initialize({
+    startOnLoad: false,
+    theme: 'dark',
+    securityLevel: 'loose',
+    themeVariables: { fontSize: '14px', fontFamily: 'inherit' },
+    flowchart: { useMaxWidth: true, htmlLabels: true },
+    sequence: { useMaxWidth: true }
+  });
+  window.mermaid.run({ querySelector: '.mermaid' }).catch(function () {
+    mermaidBlocks.forEach(function (b) {
+      if (b.getAttribute('data-processed')) return;
+      b.classList.add('mermaid-fallback');
+      var pre = document.createElement('pre');
+      var code = document.createElement('code');
+      code.textContent = b.textContent;
+      pre.appendChild(code);
+      b.parentNode.replaceChild(pre, b);
+    });
+  });
+})();
+</script>
+</body>
+</html>
