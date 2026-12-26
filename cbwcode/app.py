@@ -662,6 +662,7 @@ class CBWCodeApp(App):
         self._pending_askuser_request: AskUserRequest | None = None
         self._pending_plan_request: PlanApprovalRequest | None = None
         self._pending_perm_request: PermissionRequest | None = None
+        self._runtime = None
 
     @staticmethod
     def _make_banner(model: str = "", work_dir: str = "") -> Table:
@@ -713,257 +714,71 @@ class CBWCodeApp(App):
 
     def _select_provider(self, provider: ProviderConfig) -> None:
         self._selected_provider = provider
+        work_dir = os.getcwd()
+
+        from cbwcode.runtime import RuntimeOptions, build_agent_runtime
+
         try:
-            self.client = create_client(provider)
+            runtime = build_agent_runtime(
+                RuntimeOptions(
+                    work_dir=work_dir,
+                    provider=provider,
+                    permission_mode=self._initial_permission_mode,
+                    enable_fork=self._enable_fork,
+                    enable_verification_agent=self._enable_verification_agent,
+                    enable_coordinator_mode=self._enable_coordinator_mode,
+                    worktree_config=self._worktree_config,
+                    sandbox_config=self._sandbox_cfg,
+                    teammate_mode=self._teammate_mode,
+                    team_interactive=True,
+                    supports_rich_interactions=True,
+                    deferred_session=False,
+                    hook_engine=self.hook_engine,
+                    client_factory=create_client,
+                )
+            )
         except AuthenticationError as e:
             self._show_error(str(e))
             return
 
-        work_dir = os.getcwd()
-        home = Path.home()
+        if runtime is None:
+            self._show_error("无法初始化 Agent 运行时")
+            return
 
-        # 根据配置决定是否启用 OS 级沙箱自动放行
-        sandbox_auto_allow = (
-            self._sandbox_cfg.enabled and self._sandbox_cfg.auto_allow
-        )
-        checker = PermissionChecker(
-            detector=DangerousCommandDetector(),
-            sandbox=PathSandbox(work_dir),
-            rule_engine=RuleEngine(
-                user_rules_path=home / ".cbwcode" / "permissions.yaml",
-                project_rules_path=Path(work_dir) / ".cbwcode" / "permissions.yaml",
-                local_rules_path=Path(work_dir) / ".cbwcode" / "permissions.local.yaml",
-            ),
-            mode=self._initial_permission_mode,
-            sandbox_enabled=sandbox_auto_allow,
-        )
+        self._runtime = runtime
+        self.client = runtime.client
+        self.registry = runtime.registry
+        self.agent = runtime.agent
+        self.memory_manager = runtime.memory_manager
+        self.session_manager = runtime.session_manager
+        self.session = runtime.session
+        self.file_history = runtime.file_history
+        self.skill_loader = runtime.skill_loader
+        self.skill_executor = runtime.skill_executor
+        self.agent_loader = runtime.agent_loader
+        self.task_manager = runtime.task_manager
+        self.trace_manager = runtime.trace_manager
+        self.team_manager = runtime.team_manager
+        self.worktree_manager = runtime.worktree_manager
+        self.command_registry = runtime.command_registry
+        self._load_skill_tool = runtime.load_skill_tool
+        self._install_skill_tool = runtime.install_skill_tool
+        self._exit_plan_tool = runtime.exit_plan_tool
+        self._instructions_content = runtime.instructions_content
 
-        # 如果配置启用了沙箱，为 Bash 工具挂载 OS 沙箱
-        if self._sandbox_cfg.enabled:
-            from cbwcode.sandbox import SandboxConfig, create_sandbox
-            os_sandbox = create_sandbox()
-            if os_sandbox and os_sandbox.available():
-                sandbox_config = SandboxConfig(
-                    allow_write=[work_dir, "/tmp"],
-                    deny_write=[
-                        f"{work_dir}/.cbwcode/config.yaml",
-                        f"{work_dir}/.cbwcode/permissions.local.yaml",
-                    ],
-                    network_enabled=self._sandbox_cfg.network_enabled,
-                )
-                bash_tool = self.registry.get("Bash")
-                if bash_tool:
-                    bash_tool.sandbox = os_sandbox
-                    bash_tool.sandbox_config = sandbox_config
-
-        self._instructions_content = load_instructions(work_dir)
-        self.memory_manager = MemoryManager(work_dir)
-        self.session_manager = SessionManager(work_dir)
         self.session_manager.cleanup()
-        self.session = self.session_manager.create()
-
-        from cbwcode.filehistory import FileHistory
-        self.file_history = FileHistory(work_dir, self.session.session_id)
-        for tool in self.registry.list_tools():
-            if hasattr(tool, "file_history"):
-                tool.file_history = self.file_history
-
-        load_skill_tool = LoadSkill()
-        self.registry.register(load_skill_tool)
-        self._load_skill_tool = load_skill_tool
-
-        install_skill_tool = InstallSkillTool()
-        self.registry.register(install_skill_tool)
-        self._install_skill_tool = install_skill_tool
-
-        self.registry.register(
-            ToolSearchTool(self.registry, protocol=provider.protocol)
+        self._stale_cleanup_task = asyncio.create_task(
+            start_stale_cleanup_task(
+                runtime.worktree_manager,
+                runtime.worktree_config.stale_cleanup_interval,
+                runtime.worktree_config.stale_cutoff_hours,
+            )
         )
-        self.registry.register(AskUserTool())
-
-        from cbwcode.tools.exit_plan_mode import ExitPlanModeTool
-        self._exit_plan_tool = ExitPlanModeTool()
-        self.registry.register(self._exit_plan_tool)
-
-        self.agent = Agent(
-            client=self.client,
-            registry=self.registry,
-            protocol=provider.protocol,
-            work_dir=work_dir,
-            permission_checker=checker,
-            context_window=provider.get_context_window(),
-            instructions_content=self._instructions_content,
-            memory_manager=self.memory_manager,
-            hook_engine=self.hook_engine,
-        )
-        self.agent.file_history = self.file_history
-        self.agent.session_id = self.session.session_id
-
-        self._exit_plan_tool._is_plan_mode = lambda: self.agent.plan_mode
-        self._exit_plan_tool._plan_exists = lambda: self.agent._get_plan_path().exists()
 
         # Layer 2: 在后台异步拉取模型的 context window，不阻塞启动流程。
-        # agent 已经有一个同步解析的窗口值（来自配置 / 映射表 / 默认值）；
-        # 如果异步拉取成功，就原地升级为更准确的值。
         self.run_worker(
             self._resolve_context_window(provider), exclusive=False
         )
-
-        self.skill_loader = SkillLoader(work_dir)
-        self.skill_loader.load_all()
-
-        load_skill_tool.set_loader(self.skill_loader)
-        load_skill_tool.set_agent(self.agent)
-
-        install_skill_tool.set_loader(self.skill_loader)
-
-        self.skill_executor = SkillExecutor(
-            agent=self.agent,
-            client=self.client,
-            protocol=provider.protocol,
-        )
-        load_skill_tool.set_executor(self.skill_executor)
-
-        catalog = self.skill_loader.get_catalog()
-        if catalog:
-            lines = [
-                "You can use the following Skills:",
-                "",
-            ]
-            for name, desc in catalog:
-                lines.append(f"- {name}: {desc}")
-            lines.append("")
-            lines.append(
-                "If the user's request matches a Skill, call LoadSkill to activate it."
-            )
-            self.agent.set_skill_catalog("\n".join(lines))
-
-        register_skill_commands(
-            self.command_registry, self.skill_loader, self.skill_executor
-        )
-
-        # 安装新 skill 后重新注册斜杠命令，让 /<new-skill> 立即可用
-        def _on_skill_installed(name: str) -> None:
-            register_skill_commands(
-                self.command_registry, self.skill_loader, self.skill_executor
-            )
-
-        install_skill_tool.set_on_installed(_on_skill_installed)
-
-        # --- Worktree 系统初始化 ---
-        from cbwcode.config import WorktreeConfig
-        wt_cfg = self._worktree_config or WorktreeConfig()
-        self.worktree_manager = WorktreeManager(
-            repo_root=work_dir,
-            symlink_directories=wt_cfg.symlink_directories,
-        )
-        restored = self.worktree_manager.restore_session()
-        if restored:
-            self.agent.work_dir = restored.worktree_path
-
-        wt_command = create_worktree_command(self.worktree_manager)
-        self.command_registry.register_sync(wt_command)
-
-        from cbwcode.tools.enter_worktree import EnterWorktreeTool
-        from cbwcode.tools.exit_worktree import ExitWorktreeTool
-        self.registry.register(EnterWorktreeTool(worktree_manager=self.worktree_manager))
-        self.registry.register(ExitWorktreeTool(worktree_manager=self.worktree_manager))
-
-        self._stale_cleanup_task = asyncio.create_task(
-            start_stale_cleanup_task(
-                self.worktree_manager,
-                wt_cfg.stale_cleanup_interval,
-                wt_cfg.stale_cutoff_hours,
-            )
-        )
-
-        # --- 子 agent 系统初始化 ---
-        self.agent_loader = AgentLoader(
-            work_dir, enable_verification=self._enable_verification_agent
-        )
-        self.agent_loader.load_all()
-
-        # --- Agent 团队系统初始化 ---
-        from cbwcode.teams.manager import TeamManager
-        from cbwcode.tools.team_create import TeamCreateTool
-        from cbwcode.tools.team_delete import TeamDeleteTool
-
-        self.team_manager = TeamManager(worktree_manager=self.worktree_manager, trace_manager=self.trace_manager)
-
-        agent_tool = AgentTool(
-            agent_loader=self.agent_loader,
-            task_manager=self.task_manager,
-            trace_manager=self.trace_manager,
-            parent_agent=self.agent,
-            enable_fork=self._enable_fork,
-            provider_config=provider,
-            worktree_manager=self.worktree_manager,
-            team_manager=self.team_manager,
-        )
-        self.registry.register(agent_tool)
-
-        team_create_tool = TeamCreateTool(
-            team_manager=self.team_manager,
-            parent_agent=self.agent,
-            teammate_mode=self._teammate_mode,
-            is_interactive=True,
-            enable_coordinator_mode=self._enable_coordinator_mode,
-        )
-        self.registry.register(team_create_tool)
-
-        team_delete_tool = TeamDeleteTool(
-            team_manager=self.team_manager,
-            parent_agent=self.agent,
-        )
-        self.registry.register(team_delete_tool)
-
-        agent_catalog = self.agent_loader.list_agents()
-        if agent_catalog:
-            lines = [
-                "## Available Sub-Agent Types",
-                "",
-                "Use the Agent tool with subagent_type parameter to delegate tasks:",
-                "",
-            ]
-            for agent_type, when_to_use in agent_catalog:
-                lines.append(f"- **{agent_type}**: {when_to_use}")
-            if self._enable_fork:
-                lines.append("")
-                lines.append(
-                    "Leave subagent_type empty to fork the current conversation "
-                    "(inherits full dialog history)."
-                )
-            lines.append("")
-            lines.append(
-                "IMPORTANT: Sub-agents run in the background. "
-                "After calling the Agent tool, you will get a task ID immediately. "
-                "Do NOT wait, sleep, or poll for the result. "
-                "Simply report the task ID to the user and end your turn. "
-                "The system will automatically notify when the task completes."
-            )
-            self.agent.set_agent_catalog("\n".join(lines), catalog_list=agent_catalog)
-
-        tasks_cmd = create_tasks_command(self.task_manager)
-        self.command_registry.register_sync(tasks_cmd)
-
-        from cbwcode.commands.handlers.trace import create_trace_command
-        trace_cmd = create_trace_command(self.trace_manager, self.agent.agent_id)
-        self.command_registry.register_sync(trace_cmd)
-
-        # --- 协调者模式初始化（工具已注册，激活推迟到 TeamCreate 时） ---
-        from cbwcode.tools.synthetic_output import SyntheticOutputTool
-        from cbwcode.tools.task_stop import TaskStopTool
-
-        self.registry.register(SyntheticOutputTool())
-        self.registry.register(TaskStopTool(team_manager=self.team_manager))
-
-        # coordinator 模式由配置决定，开了就从第一轮起收窄工具集
-        if self._enable_coordinator_mode:
-            from cbwcode.agents.tool_filter import apply_coordinator_filter
-
-            self.agent.enable_coordinator_mode = True
-            self.agent.registry = apply_coordinator_filter(self.agent.registry)
-        self.agent._team_manager = self.team_manager
 
         if self.hook_engine:
             asyncio.ensure_future(
@@ -976,7 +791,6 @@ class CBWCodeApp(App):
             self._mcp_init_task = asyncio.create_task(self._init_mcp())
 
         self.query_one("#model-label", Static).update(provider.model)
-        work_dir = os.getcwd()
         self.query_one("#title-bar", Static).update(
             self._make_banner(provider.model, work_dir)
         )
@@ -1063,13 +877,23 @@ class CBWCodeApp(App):
                 "render_restored": self._render_restored_messages,
                 "skill_loader": self.skill_loader,
                 "skill_executor": self.skill_executor,
+                "worktree_manager": self.worktree_manager,
+                "file_history": self.file_history,
             },
         )
 
     def _set_session(self, session: Session) -> None:
         self.session = session
+        if self._runtime is not None:
+            self._runtime.session = session
         if self.agent:
             self.agent.session_id = session.session_id
+            from cbwcode.runtime import bind_file_history
+
+            history_root = self._runtime.work_dir if self._runtime is not None else self.agent.work_dir
+            self.file_history = bind_file_history(self.agent, history_root, session.session_id)
+            if self._runtime is not None:
+                self._runtime.file_history = self.file_history
 
     def _persist_compact_boundary(self, notification: CompactNotification) -> None:
         """Layer-2 compact 后写入 compact_boundary 记录。
@@ -1088,6 +912,8 @@ class CBWCodeApp(App):
 
     def _set_conversation(self, conv: ConversationManager) -> None:
         self.conversation = conv
+        if self._runtime is not None:
+            self._runtime.conversation = conv
 
     def _clear_chat(self) -> None:
         chat = self.query_one("#chat-area", VerticalScroll)
@@ -1246,73 +1072,27 @@ class CBWCodeApp(App):
             self._agent_task.cancel()
 
     async def _prefetch_relevant_memories(self, query: str) -> str:
-        """Run the recall selector as a side-query with an 8s timeout.
-
-        Creates a fresh LLM client so the selector's system prompt is
-        independent of the main conversation's system prompt. Returns the
-        rendered system-reminder body, or "" on any failure / timeout.
-        """
+        """与桌面端共用同一套记忆召回逻辑，失败时静默降级为空。"""
         if self.memory_manager is None or self._selected_provider is None:
             return ""
+        from cbwcode.runtime import prefetch_relevant_memories
 
-        provider = self._selected_provider
-        user_dir = self.memory_manager.user_mem_dir
-        project_dir = self.memory_manager.project_mem_dir
-
-        async def selector(system_prompt: str, user_message: str) -> str:
-            from cbwcode.tools.base import StreamEnd, TextDelta
-
-            side_client = create_client(provider)
-            mini_conv = ConversationManager()
-            mini_conv.history = [Message(role="user", content=user_message)]
-            collected = ""
-            async for event in side_client.stream(mini_conv, system=system_prompt):
-                if isinstance(event, TextDelta):
-                    collected += event.text
-                elif isinstance(event, StreamEnd):
-                    pass
-            return collected
-
-        try:
-            results = await asyncio.wait_for(
-                find_relevant_memories(
-                    query=query,
-                    user_mem_dir=user_dir,
-                    project_mem_dir=project_dir,
-                    recent_tools=None,
-                    already_surfaced=None,
-                    selector=selector,
-                ),
-                timeout=8.0,
-            )
-            return render_reminder(results)
-        except (asyncio.TimeoutError, Exception):
-            return ""
+        return await prefetch_relevant_memories(
+            self.memory_manager,
+            self._selected_provider,
+            query,
+        )
 
     def _refresh_skills_if_needed(self) -> None:
         """每轮对话前检查 skill 目录 modtime，有变化则自动 reload。"""
-        if self.skill_loader is None or self.agent is None:
-            return
-        if not self.skill_loader.needs_reload():
-            return
-        self.skill_loader.reload()
-        if self.command_registry is not None:
-            from cbwcode.commands.handlers.skill_register import register_skill_commands
-            register_skill_commands(
-                self.command_registry, self.skill_loader, self.skill_executor
-            )
-        catalog = self.skill_loader.get_catalog()
-        if catalog:
-            lines = ["You can use the following Skills:", ""]
-            for name, desc in catalog:
-                lines.append(f"- {name}: {desc}")
-            lines.append("")
-            lines.append(
-                "If the user's request matches a Skill, call LoadSkill to activate it."
-            )
-            self.agent.set_skill_catalog("\n".join(lines))
-        else:
-            self.agent.set_skill_catalog("")
+        from cbwcode.runtime import refresh_skills_if_needed
+
+        refresh_skills_if_needed(
+            self.agent,
+            self.skill_loader,
+            self.command_registry,
+            self.skill_executor,
+        )
 
     async def _send_message(self, text: str, is_notification: bool = False) -> None:
         assert self.agent is not None

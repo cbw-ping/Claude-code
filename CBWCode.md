@@ -37,6 +37,7 @@
 | 模块 | 职责 |
 |------|------|
 | `agent.py` | Agent 主循环：流式事件分发、工具调用编排、重试与错误事件 |
+| `runtime.py` | TUI / 桌面端共享运行时装配：工具、命令、Skill、Worktree、FileHistory、沙箱与记忆召回 |
 | `client.py` | LLM 客户端抽象，Anthropic / OpenAI 协议适配与上下文窗口解析 |
 | `conversation.py` | 会话消息模型与工具调用块配对（`conversation_pairing.py`） |
 | `context/` | 上下文窗口预算管理：各消息段配额分配与超限裁剪 |

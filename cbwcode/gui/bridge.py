@@ -30,6 +30,7 @@ from cbwcode.conversation import ConversationManager, Message
 from cbwcode.hooks import HookEngine
 from cbwcode.memory.session import TITLE_MAX_LENGTH, SessionManager
 from cbwcode.permissions import PermissionMode
+from cbwcode.serialization import serialize_history
 from cbwcode.remote import RemoteServer
 
 log = logging.getLogger(__name__)
@@ -58,22 +59,6 @@ _LANG_BY_SUFFIX = {
     ".txt": "text",
 }
 
-# 历史记录里这些消息是给模型看的上下文注入，不该出现在界面上
-_HIDDEN_PREFIXES = (
-    "<system-reminder>",
-    "<task-notification>",
-    "<teammate-message>",
-    "<agent-notification>",
-)
-
-
-def _is_hidden_user_message(text: str) -> bool:
-    if text.startswith(_HIDDEN_PREFIXES):
-        return True
-    # 环境上下文（cwd / OS / 时间）由 agent 自动注入，不是用户输入
-    return text.startswith("Current working directory: ") and "Operating system:" in text
-
-
 def _resolve_directory(raw: str) -> tuple[Path | None, str]:
     """校验并规范化目录路径，返回 (绝对路径, 错误信息)。"""
     text = (raw or "").strip()
@@ -88,44 +73,6 @@ def _resolve_directory(raw: str) -> tuple[Path | None, str]:
     if not os.access(path, os.R_OK | os.X_OK):
         return None, f"目录不可访问：{path}"
     return path, ""
-
-
-def serialize_history(messages: list[Message]) -> list[dict[str, Any]]:
-    """把 conversation 历史压成前端可直接渲染的条目列表。
-
-    工具调用与结果按 tool_use_id 配对后合并成一条 tool 条目；
-    system-reminder 之类的注入内容直接跳过。
-    """
-    results = {}
-    for message in messages:
-        for result in message.tool_results:
-            results[result.tool_use_id] = result
-
-    entries: list[dict[str, Any]] = []
-    for message in messages:
-        text = (message.content or "").strip()
-        if message.role == "user":
-            if text and not _is_hidden_user_message(text):
-                entries.append({"role": "user", "text": text})
-            continue
-        for block in message.thinking_blocks:
-            if block.thinking.strip():
-                entries.append({"role": "thinking", "text": block.thinking})
-        if text:
-            entries.append({"role": "assistant", "text": text})
-        for tool_use in message.tool_uses:
-            result = results.get(tool_use.tool_use_id)
-            entries.append(
-                {
-                    "role": "tool",
-                    "toolId": tool_use.tool_use_id,
-                    "toolName": tool_use.tool_name,
-                    "args": tool_use.arguments,
-                    "output": result.content if result else "",
-                    "isError": bool(result and result.is_error),
-                }
-            )
-    return entries
 
 
 class DesktopBridge(RemoteServer):
@@ -185,6 +132,8 @@ class DesktopBridge(RemoteServer):
             self.agent.set_permission_mode(self._permission_mode)
         self._remember_project(self.work_dir)
         self._store_active_runtime()
+        self._start_worktree_cleanup()
+        self._start_background_notification_polling()
         for project in self._known_projects():
             try:
                 SessionManager(str(project)).cleanup_empty()
@@ -763,6 +712,7 @@ class DesktopBridge(RemoteServer):
         await self._broadcast({"type": "sessions", "data": self._session_payload()})
         await self._broadcast({"type": "projects", "data": self._projects_payload()})
         await self._broadcast({"type": "session_info", "data": self._session_info()})
+        await self._broadcast({"type": "commands", "data": self._build_command_list()})
 
     # ------------------------------------------------------------------
     # 桌面端扩展消息

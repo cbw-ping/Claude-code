@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel
@@ -28,6 +29,8 @@ class Tool(ABC):
     params_model: type[BaseModel]
     category: ToolCategory = "read"
     is_concurrency_safe: bool = False
+    # 当前 Agent 的工作目录；由 Agent.set_work_dir 注入，支持桌面多工作区和 worktree。
+    work_dir: str | None = None
 
     # 要不要延迟加载。延迟的工具不出现在初始 tool list 里，模型得先用 ToolSearch
     # 把 schema 捞出来才能调。只有 MCP 工具覆盖成 True：MCP 是按项目配的，一个服务器
@@ -39,6 +42,13 @@ class Tool(ABC):
     @property
     def is_read_only(self) -> bool:
         return self.category == "read"
+
+    def resolve_path(self, raw: str) -> Path:
+        """把工具参数里的相对路径解析到当前工作目录。"""
+        path = Path(raw)
+        if not path.is_absolute() and self.work_dir:
+            return Path(self.work_dir) / path
+        return path
 
 
     def get_schema(self) -> dict[str, Any]:

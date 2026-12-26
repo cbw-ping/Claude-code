@@ -74,6 +74,7 @@ cbwcode/
 ├── __main__.py        # 入口：CLI 参数解析、teammate worker 模式
 ├── app.py             # Textual TUI 主应用
 ├── agent.py           # Agent 主循环（流式响应、工具调用、重试）
+├── runtime.py         # TUI / 桌面端共享的 Agent 运行时装配
 ├── client.py          # LLM 客户端（Anthropic / OpenAI 协议适配）
 ├── config.py          # 配置加载与校验
 ├── conversation.py    # 会话与消息管理

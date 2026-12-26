@@ -174,7 +174,9 @@ class WorktreeManager:
         if wt is None:
             raise WorktreeError(f"worktree not found: {name}")
 
-        original_cwd = os.getcwd()
+        # 使用仓库根目录而不是进程 cwd：桌面端可能切换到其他工作区，
+        # 进程 cwd 仍是启动目录，用它会导致退出 worktree 后回到错误目录。
+        original_cwd = self.repo_root
         original_branch = self._get_current_branch()
         original_head = self._get_head_commit()
 

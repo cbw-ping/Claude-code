@@ -11,16 +11,8 @@ async def handle_clear(ctx: CommandContext) -> None:
 
     if ctx.session_manager:
         new_session = ctx.session_manager.create()
+        # set_session 回调负责同步 Agent session_id 并按新会话重建 FileHistory。
         ctx.config["set_session"](new_session)
-
-        # 用新 session ID 重建 file history
-        if ctx.agent:
-            from cbwcode.filehistory import FileHistory
-            file_history = FileHistory(ctx.agent._work_dir, new_session.session_id)
-            ctx.agent.file_history = file_history
-            for tool in ctx.agent.registry.list_tools():
-                if hasattr(tool, "file_history"):
-                    tool.file_history = file_history
 
     ctx.config["set_conversation"](ConversationManager())
 

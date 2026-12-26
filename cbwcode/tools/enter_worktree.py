@@ -33,8 +33,9 @@ class EnterWorktreeTool(Tool):
     category = "command"
 
 
-    def __init__(self, worktree_manager: WorktreeManager) -> None:
+    def __init__(self, worktree_manager: WorktreeManager, agent=None) -> None:
         self._manager = worktree_manager
+        self._agent = agent
 
 
     async def execute(self, params: EnterWorktreeParams) -> ToolResult:
@@ -56,6 +57,12 @@ class EnterWorktreeTool(Tool):
             return ToolResult(
                 output=f"Error creating worktree: {e}", is_error=True
             )
+
+        if self._agent is not None:
+            if hasattr(self._agent, "set_work_dir"):
+                self._agent.set_work_dir(session.worktree_path)
+            else:
+                self._agent.work_dir = session.worktree_path
 
         branch_info = f" on branch {wt.branch}" if wt.branch else ""
         return ToolResult(

@@ -36,8 +36,9 @@ class ExitWorktreeTool(Tool):
     category = "command"
 
 
-    def __init__(self, worktree_manager: WorktreeManager) -> None:
+    def __init__(self, worktree_manager: WorktreeManager, agent=None) -> None:
         self._manager = worktree_manager
+        self._agent = agent
 
 
     async def execute(self, params: ExitWorktreeParams) -> ToolResult:
@@ -95,6 +96,12 @@ class ExitWorktreeTool(Tool):
             return ToolResult(
                 output=f"Error exiting worktree: {e}", is_error=True
             )
+
+        if self._agent is not None:
+            if hasattr(self._agent, "set_work_dir"):
+                self._agent.set_work_dir(original_cwd)
+            else:
+                self._agent.work_dir = original_cwd
 
         if action == "keep":
             return ToolResult(

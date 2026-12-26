@@ -44,7 +44,12 @@ from cbwcode.client import create_client, resolve_context_window
 from cbwcode.commands import CommandContext, CommandRegistry, CommandType
 from cbwcode.commands.handlers import register_all_commands
 from cbwcode.commands.parser import parse_command
-from cbwcode.config import MCPServerConfig, ProviderConfig
+from cbwcode.config import (
+    MCPServerConfig,
+    ProviderConfig,
+    SandboxAppConfig,
+    WorktreeConfig,
+)
 from cbwcode.conversation import ConversationManager
 from cbwcode.hooks import HookEngine
 from cbwcode.interactions import (
@@ -62,6 +67,7 @@ from cbwcode.permissions import (
     PermissionMode,
     RuleEngine,
 )
+from cbwcode.serialization import serialize_history
 from cbwcode.skills.loader import SkillLoader
 from cbwcode.tools import ToolRegistry, create_default_registry
 from cbwcode.tools.impl.tool_search import ToolSearchTool
@@ -95,6 +101,13 @@ class SessionRuntime:
     ask_ids_by_tool: dict[str, str] = field(default_factory=dict)
     pending_plans: dict[str, asyncio.Future[PlanApprovalDecision | None]] = field(default_factory=dict)
     pending_plan_payloads: dict[str, dict[str, Any]] = field(default_factory=dict)
+    command_registry: Any = None
+    skill_executor: Any = None
+    worktree_manager: Any = None
+    worktree_config: Any = None
+    file_history: Any = None
+    trace_manager: Any = None
+    agent_loader: Any = None
 
 
 class ProjectStore:
@@ -186,8 +199,16 @@ class RemoteServer:
         self.mcp_manager: MCPManager | None = None
         self._mcp_instructions: str = ""
 
-        # Skill 加载器
+        # Skill 加载器与执行器
         self.skill_loader: SkillLoader | None = None
+        self.skill_executor: Any = None
+
+        # 桌面端与 TUI 对齐的辅助能力
+        self.worktree_manager: Any = None
+        self.worktree_config: Any = None
+        self.file_history: Any = None
+        self.trace_manager: Any = None
+        self.agent_loader: Any = None
 
         # Memory / Session
         self.memory_manager: MemoryManager | None = None
@@ -217,6 +238,8 @@ class RemoteServer:
         await self._init_mcp()
         self._remember_project(self.work_dir)
         self._store_active_runtime()
+        self._start_worktree_cleanup()
+        self._start_background_notification_polling()
 
         print(f"\n  Remote UI: http://localhost:{self.port}\n")
 
@@ -336,150 +359,52 @@ class RemoteServer:
         self, work_dir: str | Path, session_id: str | None = None
     ) -> SessionRuntime | None:
         """构建一套绑定到指定目录的运行时；session_id 非空时从磁盘恢复会话。"""
-        provider = self.providers[0]
-        work_path = Path(work_dir).expanduser().resolve()
-        work_str = str(work_path)
-        home = Path.home()
-
-        checker = PermissionChecker(
-            detector=DangerousCommandDetector(),
-            sandbox=PathSandbox(work_str),
-            rule_engine=RuleEngine(
-                user_rules_path=home / ".cbwcode" / "permissions.yaml",
-                project_rules_path=work_path / ".cbwcode" / "permissions.yaml",
-                local_rules_path=work_path / ".cbwcode" / "permissions.local.yaml",
-            ),
-            mode=PermissionMode.DEFAULT,
-        )
-
-        instructions = load_instructions(work_str)
-        memory_manager = MemoryManager(work_str)
-        session_manager = SessionManager(work_str)
-        conversation = ConversationManager()
-        if session_id is not None:
-            resumed = session_manager.resume(session_id)
-            if resumed is None:
-                return None
-            session = resumed.session
-            conversation.history = resumed.messages
-        else:
-            session = session_manager.create(deferred=True)
-
-        client = create_client(provider)
-
-        registry = create_default_registry()
-        registry.register(ToolSearchTool(registry, protocol=provider.protocol))
-
-        skill_loader = SkillLoader(work_str)
-        skill_loader.load_all()
-        load_skill_tool = LoadSkill()
-        registry.register(load_skill_tool)
-
-        agent = Agent(
-            client=client,
-            registry=registry,
-            protocol=provider.protocol,
-            work_dir=work_str,
-            permission_checker=checker,
-            context_window=provider.get_context_window(),
-            instructions_content=instructions,
-            memory_manager=memory_manager,
-            hook_engine=self.hook_engine,
-        )
-        agent.session_id = session.session_id
-
-        # 人机协同工具：桌面端与 TUI 保持一致，具备提问与计划审批能力。
-        # 旧版浏览器 Remote 前端尚未实现这两个协议，因此按能力开关注册，
-        # 避免模型发出无人应答的交互请求后卡到超时。
-        if self.supports_rich_interactions:
-            from cbwcode.tools.ask_user import AskUserTool
-            from cbwcode.tools.exit_plan_mode import ExitPlanModeTool
-
-            registry.register(AskUserTool())
-            exit_plan_tool = ExitPlanModeTool()
-            exit_plan_tool._is_plan_mode = lambda: agent.plan_mode
-            exit_plan_tool._plan_exists = lambda: agent._get_plan_path().exists()
-            registry.register(exit_plan_tool)
-
-        # 团队工具在 remote 模式下同样可用，Lead 能在浏览器会话里组建团队把活派出去
-        from cbwcode.agents.loader import AgentLoader
-        from cbwcode.agents.task_manager import TaskManager
-        from cbwcode.agents.trace import TraceManager
-        from cbwcode.config import WorktreeConfig
-        from cbwcode.teams.manager import TeamManager
-        from cbwcode.tools.agent_tool import AgentTool
-        from cbwcode.tools.synthetic_output import SyntheticOutputTool
-        from cbwcode.tools.task_stop import TaskStopTool
-        from cbwcode.tools.team_create import TeamCreateTool
-        from cbwcode.tools.team_delete import TeamDeleteTool
-        from cbwcode.worktree import WorktreeManager
+        from cbwcode.runtime import RuntimeOptions, build_agent_runtime
 
         cfg = self._config
-        enable_fork = getattr(cfg, "enable_fork", False)
-        enable_verification = getattr(cfg, "enable_verification_agent", False)
-        enable_coordinator = getattr(cfg, "enable_coordinator_mode", False)
         wt_cfg = getattr(cfg, "worktree", None) or WorktreeConfig()
-
-        wt_manager = WorktreeManager(
-            repo_root=work_str,
-            symlink_directories=wt_cfg.symlink_directories,
+        sandbox_cfg = getattr(cfg, "sandbox", None) or SandboxAppConfig()
+        core = build_agent_runtime(
+            RuntimeOptions(
+                work_dir=work_dir,
+                provider=self.providers[0],
+                permission_mode=self._permission_mode,
+                enable_fork=getattr(cfg, "enable_fork", False),
+                enable_verification_agent=getattr(cfg, "enable_verification_agent", False),
+                enable_coordinator_mode=getattr(cfg, "enable_coordinator_mode", False),
+                worktree_config=wt_cfg,
+                sandbox_config=sandbox_cfg,
+                teammate_mode="in-process",
+                team_interactive=False,
+                supports_rich_interactions=self.supports_rich_interactions,
+                session_id=session_id,
+                deferred_session=True,
+                hook_engine=self.hook_engine,
+                client_factory=create_client,
+                bind_team_notifications=True,
+            )
         )
-        trace_manager = TraceManager()
-        task_manager = TaskManager()
-        agent_loader = AgentLoader(work_str, enable_verification=enable_verification)
-        agent_loader.load_all()
-        team_manager = TeamManager(
-            worktree_manager=wt_manager, trace_manager=trace_manager
-        )
-
-        registry.register(AgentTool(
-            agent_loader=agent_loader,
-            task_manager=task_manager,
-            trace_manager=trace_manager,
-            parent_agent=agent,
-            enable_fork=enable_fork,
-            provider_config=provider,
-            worktree_manager=wt_manager,
-            team_manager=team_manager,
-        ))
-        registry.register(TeamCreateTool(
-            team_manager=team_manager,
-            parent_agent=agent,
-            teammate_mode="in-process",
-            is_interactive=False,
-            enable_coordinator_mode=enable_coordinator,
-        ))
-        registry.register(TeamDeleteTool(
-            team_manager=team_manager, parent_agent=agent
-        ))
-        registry.register(TaskStopTool(team_manager=team_manager))
-        registry.register(SyntheticOutputTool())
-
-        agent.notification_fn = team_manager.drain_lead_mailbox
-
-        load_skill_tool.set_loader(skill_loader)
-        load_skill_tool.set_agent(agent)
-
-        catalog = skill_loader.get_catalog()
-        if catalog:
-            lines = ["You can use the following Skills:", ""]
-            for name, desc in catalog:
-                lines.append(f"- {name}: {desc}")
-            lines.append("")
-            lines.append("If the user's request matches a Skill, call LoadSkill to activate it.")
-            agent.set_skill_catalog("\n".join(lines))
+        if core is None:
+            return None
 
         return SessionRuntime(
-            work_dir=work_path,
-            agent=agent,
-            conversation=conversation,
-            registry=registry,
-            session_manager=session_manager,
-            session=session,
-            memory_manager=memory_manager,
-            skill_loader=skill_loader,
-            task_manager=task_manager,
-            team_manager=team_manager,
+            work_dir=core.work_dir,
+            agent=core.agent,
+            conversation=core.conversation,
+            registry=core.registry,
+            session_manager=core.session_manager,
+            session=core.session,
+            memory_manager=core.memory_manager,
+            skill_loader=core.skill_loader,
+            task_manager=core.task_manager,
+            team_manager=core.team_manager,
+            command_registry=core.command_registry,
+            skill_executor=core.skill_executor,
+            worktree_manager=core.worktree_manager,
+            worktree_config=core.worktree_config,
+            file_history=core.file_history,
+            trace_manager=core.trace_manager,
+            agent_loader=core.agent_loader,
         )
 
     def _snapshot_runtime(self) -> SessionRuntime:
@@ -511,6 +436,13 @@ class RemoteServer:
             ask_ids_by_tool=self._ask_ids_by_tool,
             pending_plans=self._pending_plans,
             pending_plan_payloads=self._pending_plan_payloads,
+            command_registry=self.command_registry,
+            skill_executor=self.skill_executor,
+            worktree_manager=self.worktree_manager,
+            worktree_config=self.worktree_config,
+            file_history=self.file_history,
+            trace_manager=self.trace_manager,
+            agent_loader=self.agent_loader,
         )
 
     def _activate_runtime(self, runtime: SessionRuntime) -> None:
@@ -536,6 +468,14 @@ class RemoteServer:
         self._ask_ids_by_tool = runtime.ask_ids_by_tool
         self._pending_plans = runtime.pending_plans
         self._pending_plan_payloads = runtime.pending_plan_payloads
+        if runtime.command_registry is not None:
+            self.command_registry = runtime.command_registry
+        self.skill_executor = runtime.skill_executor
+        self.worktree_manager = runtime.worktree_manager
+        self.worktree_config = runtime.worktree_config
+        self.file_history = runtime.file_history
+        self.trace_manager = runtime.trace_manager
+        self.agent_loader = runtime.agent_loader
 
     def _store_active_runtime(self) -> None:
         if self.agent is None or self.session is None or not self.session_id:
@@ -604,6 +544,88 @@ class RemoteServer:
             )
         return manager, instructions
 
+    def _start_worktree_cleanup(self) -> None:
+        """启动 Worktree 过期清理后台任务（与 TUI 行为一致）。"""
+        if self.worktree_manager is None or self.worktree_config is None:
+            return
+        from cbwcode.worktree.cleanup import start_stale_cleanup_task
+
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        if getattr(self, "_stale_cleanup_task", None) is not None:
+            old_task = self._stale_cleanup_task
+            if not old_task.done() and getattr(self, "_stale_cleanup_manager", None) is self.worktree_manager:
+                return
+            if not old_task.done():
+                old_task.cancel()
+        self._stale_cleanup_manager = self.worktree_manager
+        self._stale_cleanup_task = asyncio.create_task(
+            start_stale_cleanup_task(
+                self.worktree_manager,
+                self.worktree_config.stale_cleanup_interval,
+                self.worktree_config.stale_cutoff_hours,
+            )
+        )
+
+    def _start_background_notification_polling(self) -> None:
+        """启动后台任务/队友邮箱的轮询，与 TUI 的通知机制对齐。"""
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        task = getattr(self, "_notification_poll_task", None)
+        if task is not None and not task.done():
+            return
+        self._notification_poll_task = asyncio.create_task(
+            self._poll_background_notifications()
+        )
+
+    async def _handle_background_notifications_once(self) -> bool:
+        """消费已完成的后台任务与队友消息；有通知时触发一次内部续跑。"""
+        from cbwcode.agents.notification import inject_task_notifications
+
+        if self._streaming or self.agent is None:
+            return False
+        completed = (
+            self.task_manager.poll_completed()
+            if self.task_manager is not None
+            else []
+        )
+        mailbox_notes = (
+            self.team_manager.drain_lead_mailbox()
+            if self.team_manager is not None
+            else []
+        )
+        if not completed and not mailbox_notes:
+            return False
+
+        if completed:
+            inject_task_notifications(self.conversation, completed)
+            for task in completed:
+                status_icon = "✓" if task.status == "completed" else "✗"
+                await self._broadcast({
+                    "type": "system",
+                    "data": {
+                        "message": (
+                            f"{status_icon} 后台任务完成: "
+                            f"[{task.id}] {task.name} — {task.status}"
+                        )
+                    },
+                })
+                if self.team_manager is not None and task.agent is not None:
+                    self.team_manager.on_teammate_completed(task.agent.agent_id)
+        for note in mailbox_notes:
+            self.conversation.add_system_reminder(note)
+        await self._handle_user_message("", add_user_message=False)
+        return True
+
+    async def _poll_background_notifications(self) -> None:
+        while True:
+            await asyncio.sleep(2)
+            await self._handle_background_notifications_once()
+
     async def _init_mcp(self) -> None:
         """连接所有配置的 MCP 服务器，注册工具到当前运行时。"""
         manager, instructions = await self._init_mcp_for(self.registry)
@@ -613,12 +635,25 @@ class RemoteServer:
             self._runtime.mcp_manager = manager
             self._runtime.mcp_instructions = instructions
 
+    def _refresh_skills_if_needed(self) -> None:
+        """每轮对话前检查 Skill 目录变化，保持与 TUI 相同行为。"""
+        from cbwcode.runtime import refresh_skills_if_needed
+
+        refresh_skills_if_needed(
+            self.agent,
+            self.skill_loader,
+            self.command_registry,
+            self.skill_executor,
+        )
+
     # ------------------------------------------------------------------
     # 用户消息处理
     # ------------------------------------------------------------------
 
-    async def _handle_user_message(self, content: str) -> None:
-        """处理来自 Web UI 的用户消息或斜杠命令。"""
+    async def _handle_user_message(
+        self, content: str, *, add_user_message: bool = True
+    ) -> None:
+        """处理来自 Web UI 的用户消息、斜杠命令或后台通知触发的内部运行。"""
         if self._streaming:
             return
 
@@ -632,8 +667,25 @@ class RemoteServer:
         assert self.conversation is not None
         assert self.agent is not None
 
-        self.conversation.add_user_message(content)
-        self._record_user_message(content)
+        self._refresh_skills_if_needed()
+        if add_user_message:
+            self.conversation.add_user_message(content)
+            self._record_user_message(content)
+
+        # 非阻塞记忆召回：与 TUI 共用同一实现，Agent 在工具执行后注入。
+        if self.memory_manager is not None and content.strip():
+            from cbwcode.runtime import prefetch_relevant_memories
+
+            prefetch_task = asyncio.create_task(
+                prefetch_relevant_memories(
+                    self.memory_manager,
+                    self.providers[0] if self.providers else None,
+                    content,
+                    client_factory=create_client,
+                )
+            )
+            self.agent.memory_recall_task = prefetch_task
+            self.agent._memory_recall_consumed = False
 
         # 首次注入 MCP 指令
         if self._mcp_instructions:
@@ -846,6 +898,18 @@ class RemoteServer:
             self._streaming = False
             self._cancel_event = None
             self._expire_pending_interactions()
+            # Skill 安装/重载可能注册了新斜杠命令，命令列表变化时刷新前端补全。
+            if self._connections:
+                signature = tuple(
+                    (cmd.name, cmd.description)
+                    for cmd in self.command_registry.list_commands()
+                )
+                if signature != getattr(self, "_command_signature_cache", None):
+                    self._command_signature_cache = signature
+                    await self._broadcast({
+                        "type": "commands",
+                        "data": self._build_command_list(),
+                    })
             self._after_loop()
 
     # ------------------------------------------------------------------
@@ -886,15 +950,23 @@ class RemoteServer:
                     "type": "error",
                     "data": {"message": f"Command error: {exc}"},
                 })
+            if name == "rewind":
+                if hasattr(self, "_persist_from") and self.conversation is not None:
+                    self._persist_from = len(self.conversation.history)
+                await self._broadcast_session_history()
             await self._broadcast({"type": "command_done", "data": None})
 
         elif cmd.type == CommandType.LOCAL_UI:
             # UI 命令需要特殊处理
             if name == "clear":
-                self.conversation = ConversationManager()
-                if self.agent is not None:
-                    self.agent.clear_active_skills()
-                await self._broadcast({"type": "clear", "data": None})
+                ctx = self._build_command_context(args)
+                try:
+                    await cmd.handler(ctx)
+                except Exception as exc:
+                    await self._broadcast({
+                        "type": "error",
+                        "data": {"message": f"Command error: {exc}"},
+                    })
 
             elif name == "compact":
                 await self._handle_compact()
@@ -937,7 +1009,7 @@ class RemoteServer:
                 await self._broadcast({"type": "command_done", "data": None})
 
     def _build_command_context(self, args: str) -> CommandContext:
-        """构建命令上下文。"""
+        """构建命令上下文，与 TUI 提供同一组命令回调。"""
         return CommandContext(
             args=args,
             agent=self.agent,
@@ -948,8 +1020,66 @@ class RemoteServer:
             ui=self,  # type: ignore[arg-type]
             config={
                 "registry": self.command_registry,
+                "set_session": self._set_session,
+                "set_conversation": self._set_conversation,
+                "clear_chat": self._clear_chat,
+                "render_restored": self._render_restored_messages,
+                "skill_loader": self.skill_loader,
+                "skill_executor": self.skill_executor,
+                "worktree_manager": self.worktree_manager,
+                "file_history": self.file_history,
             },
         )
+
+    def _set_session(self, session: Session) -> None:
+        self.session = session
+        self.session_id = session.session_id
+        if self._runtime is not None:
+            self._runtime.session = session
+        if self.agent is not None:
+            self.agent.session_id = session.session_id
+            from cbwcode.runtime import bind_file_history
+
+            history_root = self.work_dir
+            self.file_history = bind_file_history(
+                self.agent, history_root, session.session_id
+            )
+            if self._runtime is not None:
+                self._runtime.file_history = self.file_history
+
+    def _set_conversation(self, conversation: ConversationManager) -> None:
+        self.conversation = conversation
+        if self._runtime is not None:
+            self._runtime.conversation = conversation
+        if hasattr(self, "_persist_from"):
+            self._persist_from = len(conversation.history)
+
+    def _clear_chat(self) -> None:
+        asyncio.ensure_future(self._broadcast({"type": "clear", "data": None}))
+        if hasattr(self, "_persist_from"):
+            self._persist_from = 0
+
+    async def _render_restored_messages(self, messages: list[Any]) -> None:
+        if hasattr(self, "_persist_from") and self.conversation is not None:
+            self._persist_from = len(self.conversation.history)
+        await self._broadcast_session_history()
+
+    async def _broadcast_session_history(self) -> None:
+        """广播当前会话历史，供 /session、/rewind 等命令刷新前端。"""
+        title = ""
+        if self.session is not None:
+            title = getattr(self.session.meta, "title", "") or ""
+        await self._broadcast({
+            "type": "session_history",
+            "data": {
+                "sessionId": self.session_id,
+                "title": title,
+                "entries": serialize_history(
+                    self.conversation.history if self.conversation else []
+                ),
+                "streaming": self._streaming,
+            },
+        })
 
     async def _handle_compact(self) -> None:
         """处理 /compact 命令。"""

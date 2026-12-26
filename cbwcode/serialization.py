@@ -148,3 +148,63 @@ def build_messages(messages: list[Message], protocol: str = "anthropic") -> list
     if protocol == "openai-compat":
         return build_chat_completion_messages(messages)
     return build_anthropic_messages(messages)
+
+
+# ---------------------------------------------------------------------------
+# 会话历史 -> UI 条目
+# ---------------------------------------------------------------------------
+
+# 历史记录里这些消息是给模型看的上下文注入，不该出现在界面上
+_HIDDEN_USER_PREFIXES = (
+    "<system-reminder>",
+    "<task-notification>",
+    "<teammate-message>",
+    "<agent-notification>",
+)
+
+
+def is_hidden_user_message(text: str) -> bool:
+    if text.startswith(_HIDDEN_USER_PREFIXES):
+        return True
+    return (
+        text.startswith("Current working directory: ")
+        and "Operating system:" in text
+    )
+
+
+def serialize_history(messages: list[Message]) -> list[dict[str, Any]]:
+    """把 conversation 历史压成前端可直接渲染的条目列表。
+
+    工具调用与结果按 tool_use_id 配对后合并成一条 tool 条目；
+    system-reminder 之类的注入内容直接跳过。
+    """
+    results = {}
+    for message in messages:
+        for result in message.tool_results:
+            results[result.tool_use_id] = result
+
+    entries: list[dict[str, Any]] = []
+    for message in messages:
+        text = (message.content or "").strip()
+        if message.role == "user":
+            if text and not is_hidden_user_message(text):
+                entries.append({"role": "user", "text": text})
+            continue
+        for block in message.thinking_blocks:
+            if block.thinking.strip():
+                entries.append({"role": "thinking", "text": block.thinking})
+        if text:
+            entries.append({"role": "assistant", "text": text})
+        for tool_use in message.tool_uses:
+            result = results.get(tool_use.tool_use_id)
+            entries.append(
+                {
+                    "role": "tool",
+                    "toolId": tool_use.tool_use_id,
+                    "toolName": tool_use.tool_name,
+                    "args": tool_use.arguments,
+                    "output": result.content if result else "",
+                    "isError": bool(result and result.is_error),
+                }
+            )
+    return entries

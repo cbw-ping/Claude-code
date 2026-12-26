@@ -425,6 +425,19 @@ class Agent:
         self._plan_path_cache = plans_dir / f"{slug}.md"
         return self._plan_path_cache
 
+    def set_work_dir(self, work_dir: str | Path) -> None:
+        """更新工作目录，并同步给所有按目录解析路径的工具。"""
+        self.work_dir = str(work_dir)
+        registries = [self.registry, getattr(self, "_full_registry", None)]
+        seen: set[int] = set()
+        for registry in registries:
+            if registry is None or id(registry) in seen:
+                continue
+            seen.add(id(registry))
+            for tool in registry.list_tools():
+                if hasattr(tool, "work_dir"):
+                    tool.work_dir = self.work_dir
+
     def set_permission_mode(self, mode: PermissionMode) -> None:
         # 从其他模式切入 Plan 时记住原模式；从 Plan 切出时保留该值，
         # 这样手动退出或审批恢复都能回到正确模式。
