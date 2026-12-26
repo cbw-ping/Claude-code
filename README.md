@@ -98,5 +98,5 @@ uv run pytest
 
 ## 代码规范
 
-- commit message 使用英文
+- commit message 使用中文，清晰说明变更内容与目的
 - 变量命名使用 snake_case

@@ -80,7 +80,7 @@
 
 ## 代码规范
 
-- commit message 使用英文
+- commit message 使用中文，清晰说明变更内容与目的
 - 变量命名使用 snake_case
 - 模块内部中文注释，解释"为什么"而不是"是什么"
 - 新工具必须实现 `tools/base.py` 的 Tool 协议并注册到 ToolRegistry
