@@ -135,6 +135,7 @@
     title: "新对话",
     current: null,
     thinking: null,
+    run: null,
     tools: new Map(),
     usage: { input: 0, output: 0 },
     stick: true,
@@ -721,10 +722,12 @@
   }
 
   function resetTranscript() {
+    stopLiveRun();
     els.messages.innerHTML = "";
     els.empty.hidden = false;
     state.current = null;
     state.thinking = null;
+    state.run = null;
     state.tools.clear();
     state.usage = { input: 0, output: 0 };
     state.changedFiles.clear();
@@ -1415,17 +1418,85 @@
   function scrollToToolCard(toolId) {
     const card = els.messages.querySelector(`[data-tool-id="${CSS.escape(toolId)}"]`);
     if (!card) return;
+    const run = card.closest(".run");
+    if (run) {
+      const trace = run.querySelector(".run-trace");
+      const head = run.querySelector(".run-head");
+      if (trace) trace.hidden = false;
+      if (head) head.setAttribute("aria-expanded", "true");
+      run.dataset.open = "true";
+    }
+    const detail = card.nextElementSibling;
+    if (detail && detail.classList.contains("run-step-detail")) {
+      detail.hidden = false;
+      card.dataset.open = "true";
+    }
     card.scrollIntoView({ behavior: "smooth", block: "center" });
     card.classList.add("flash");
     setTimeout(() => card.classList.remove("flash"), 1200);
   }
 
   // ------------------------------------------------------------------
-  // 消息渲染
+  // 消息渲染：执行过程折叠 + 最终回答
   // ------------------------------------------------------------------
+
+  const RUN_TOOL_LABELS = {
+    bash: "运行命令",
+    shell: "运行命令",
+    execute: "运行命令",
+    readfile: "读取文件",
+    read: "读取文件",
+    editfile: "编辑文件",
+    writefile: "写入文件",
+    patch: "编辑文件",
+    glob: "搜索文件",
+    grep: "搜索内容",
+    websearch: "搜索网页",
+    webfetch: "读取网页",
+    agent: "调用子 Agent",
+    teamcreate: "创建团队",
+    teamdelete: "删除团队",
+    sendmessage: "发送消息",
+    toolsearch: "查找工具",
+    loadskill: "加载技能",
+    taskstop: "停止队友",
+  };
+
+  function runToolLabel(name) {
+    const key = String(name || "").toLowerCase().replace(/[_\-\s]/g, "");
+    return RUN_TOOL_LABELS[key] || "调用工具";
+  }
+
+  function oneLine(value, max = 160) {
+    const text = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+    if (!text) return "";
+    return text.length > max ? `${text.slice(0, Math.max(1, max - 1))}…` : text;
+  }
+
+  function rollingLine(value, max = 180) {
+    const text = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+    if (!text) return "";
+    return text.length > max ? `…${text.slice(-(max - 1))}` : text;
+  }
+
+  function formatDuration(seconds) {
+    const total = Math.max(0, Math.round(Number(seconds) || 0));
+    if (total < 60) return `${total} 秒`;
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    return secs ? `${mins} 分 ${secs} 秒` : `${mins} 分钟`;
+  }
 
   function hideEmpty() {
     els.empty.hidden = true;
+  }
+
+  function stopLiveRun() {
+    if (state.run && state.run.timer) {
+      clearInterval(state.run.timer);
+      state.run.timer = null;
+    }
+    state.run = null;
   }
 
   function addUserMessage(text) {
@@ -1444,7 +1515,7 @@
     const body = el("div", "md");
     wrap.appendChild(body);
     els.messages.appendChild(wrap);
-    state.current = { body, buf: "" };
+    state.current = { wrap, body, buf: "" };
     return state.current;
   }
 
@@ -1454,17 +1525,24 @@
     renderQueued = true;
     requestAnimationFrame(() => {
       renderQueued = false;
-      const current = state.current;
-      if (!current) return;
-      current.body.innerHTML = renderMarkdown(current.buf);
+      renderAssistantPreview();
       scrollDown();
     });
   }
 
+  function renderAssistantPreview() {
+    const current = state.current;
+    if (!current) return;
+    current.body.innerHTML = renderMarkdown(current.buf);
+  }
+
   function appendAssistant(text) {
-    state.thinking = null;
     const current = ensureAssistant();
     current.buf += text;
+    if (state.run && !state.run.completed) {
+      state.run.liveThinking = null;
+      setRunLive(state.run, "正在生成回复", rollingLine(text, 150));
+    }
     scheduleMarkdownRender();
   }
 
@@ -1480,125 +1558,287 @@
   function finalizeAssistant() {
     const current = state.current;
     if (!current) return;
-    current.body.innerHTML = renderMarkdown(current.buf);
+    if (current.buf.trim()) current.body.innerHTML = renderMarkdown(current.buf);
+    else current.wrap.remove();
     state.current = null;
   }
 
-  function createThinkingBlock() {
+  // 执行过程面板：运行中只显示一行滚动状态，默认折叠；完成后可展开查看
+  // 每步一行的思考/命令摘要。最终回答单独展示，绝不混入思考内容。
+
+  function createRunBlock() {
     hideEmpty();
-    const wrap = el("div", "thinking");
-    const button = el(
-      "button",
-      "thinking-toggle",
-      `${icon("spark")}<span>思考过程</span>${icon("chevron", "icon chev")}`,
-    );
-    button.type = "button";
-    button.setAttribute("aria-expanded", "false");
-    const body = el("div", "thinking-body");
-    body.hidden = true;
-    button.addEventListener("click", () => {
-      body.hidden = !body.hidden;
-      button.setAttribute("aria-expanded", body.hidden ? "false" : "true");
+    const root = el("div", "run");
+    root.dataset.state = "running";
+    root.dataset.open = "false";
+
+    const head = el("button", "run-head");
+    head.type = "button";
+    head.setAttribute("aria-expanded", "false");
+    head.innerHTML =
+      '<span class="run-head-icon">' + icon("spark", "icon") + "</span>" +
+      '<span class="run-head-main">' +
+        '<span class="run-head-line">' +
+          '<span class="run-status">正在分析任务</span>' +
+          '<span class="run-sep" hidden>·</span>' +
+          '<span class="run-rolling" hidden></span>' +
+        "</span>" +
+        '<span class="run-sub">' +
+          '<span class="run-pulse"></span>' +
+          '<span class="run-elapsed">深度探索中，用时 0 秒 ...</span>' +
+        "</span>" +
+      "</span>" +
+      '<span class="run-count"></span>' +
+      icon("chevron", "icon run-chev");
+
+    const trace = el("div", "run-trace");
+    trace.hidden = true;
+
+    head.addEventListener("click", () => {
+      const open = trace.hidden;
+      trace.hidden = !open;
+      head.setAttribute("aria-expanded", open ? "true" : "false");
+      root.dataset.open = open ? "true" : "false";
     });
-    wrap.append(button, body);
-    els.messages.appendChild(wrap);
-    return { body, buf: "" };
+
+    root.append(head, trace);
+    els.messages.appendChild(root);
+
+    return {
+      root,
+      head,
+      trace,
+      iconEl: head.querySelector(".run-head-icon"),
+      statusEl: head.querySelector(".run-status"),
+      sepEl: head.querySelector(".run-sep"),
+      rollingEl: head.querySelector(".run-rolling"),
+      subEl: head.querySelector(".run-sub"),
+      elapsedEl: head.querySelector(".run-elapsed"),
+      countEl: head.querySelector(".run-count"),
+      steps: 0,
+      startedAt: performance.now(),
+      timer: null,
+      liveThinking: null,
+      lastToolStatus: "",
+      completed: false,
+      live: true,
+    };
   }
 
-  function addThinking(text) {
-    finalizeAssistant();
-    if (!state.thinking) state.thinking = createThinkingBlock();
-    state.thinking.buf += text;
-    state.thinking.body.textContent = state.thinking.buf;
+  function ensureLiveRun() {
+    if (!state.run || state.run.completed) {
+      state.run = createRunBlock();
+    }
+    startRunTimer(state.run);
+    return state.run;
+  }
+
+  function startRunTimer(run) {
+    if (!run || !run.live || run.completed || run.timer) return;
+    const tick = () => {
+      if (run.completed) return;
+      const sec = (performance.now() - run.startedAt) / 1000;
+      run.elapsedEl.textContent = `深度探索中，用时 ${formatDuration(sec)} ...`;
+    };
+    tick();
+    run.timer = setInterval(tick, 1000);
+  }
+
+  function setRunLive(run, statusText, snippet) {
+    if (!run || run.completed || !run.live) return;
+    if (statusText) run.statusEl.textContent = statusText;
+    const text = oneLine(snippet || "", 180);
+    run.sepEl.hidden = !text;
+    run.rollingEl.hidden = !text;
+    run.rollingEl.textContent = text;
+  }
+
+  function completeRun(run, elapsedSeconds, stateName = "done") {
+    if (!run || run.completed) return;
+    run.completed = true;
+    run.live = false;
+    if (run.timer) {
+      clearInterval(run.timer);
+      run.timer = null;
+    }
+    run.root.dataset.state = stateName;
+    const iconName = stateName === "error" ? "x" : stateName === "stopped" ? "stop" : "check";
+    run.iconEl.innerHTML = icon(iconName, "icon");
+    if (stateName === "done") {
+      const sec = elapsedSeconds != null && !Number.isNaN(Number(elapsedSeconds))
+        ? Number(elapsedSeconds)
+        : (performance.now() - run.startedAt) / 1000;
+      run.statusEl.textContent = `已完成，用时 ${formatDuration(sec)}`;
+    } else {
+      run.statusEl.textContent = stateName === "error" ? "执行出错" : "已停止";
+    }
+    run.sepEl.hidden = true;
+    run.rollingEl.hidden = true;
+    run.subEl.hidden = true;
+    run.countEl.textContent = run.steps ? `${run.steps} 步` : "";
+  }
+
+  function finalizeStaticRun(run, label = "已完成") {
+    run.completed = true;
+    run.live = false;
+    run.root.dataset.state = "done";
+    run.iconEl.innerHTML = icon("check", "icon");
+    run.statusEl.textContent = label;
+    run.sepEl.hidden = true;
+    run.rollingEl.hidden = true;
+    run.subEl.hidden = true;
+    run.countEl.textContent = run.steps ? `${run.steps} 步` : "";
+  }
+
+  function addRunStep(run, kind, label, summary, opts = {}) {
+    const clickable = kind === "tool";
+    const row = document.createElement(clickable ? "button" : "div");
+    row.className = `run-step run-step-${kind}`;
+    row.dataset.kind = kind;
+    if (clickable) row.type = "button";
+    if (opts.state) row.dataset.state = opts.state;
+
+    const iconName = opts.icon || (kind === "thinking" ? "spark" : kind === "note" ? "file" : "bolt");
+    row.innerHTML =
+      '<span class="run-step-icon">' + icon(iconName, "icon") + "</span>" +
+      '<span class="run-step-label">' + escapeHtml(label || "") + "</span>" +
+      '<span class="run-step-sep">·</span>' +
+      '<span class="run-step-text">' + escapeHtml(summary || "") + "</span>" +
+      '<span class="run-step-time"></span>';
+
+    run.trace.appendChild(row);
+    run.steps += 1;
+    if (!run.completed) run.countEl.textContent = `${run.steps} 步`;
+
+    const entry = {
+      row,
+      textEl: row.querySelector(".run-step-text"),
+      timeEl: row.querySelector(".run-step-time"),
+      iconEl: row.querySelector(".run-step-icon"),
+      detailEl: null,
+      args: opts.args || {},
+      run,
+      kind,
+    };
+    if (opts.toolId) row.dataset.toolId = opts.toolId;
+
+    if (opts.expandable) {
+      const detail = el("div", "run-step-detail");
+      detail.hidden = true;
+      run.trace.appendChild(detail);
+      entry.detailEl = detail;
+      row.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const open = detail.hidden;
+        detail.hidden = !open;
+        row.dataset.open = open ? "true" : "false";
+      });
+    }
+
+    if (!run.trace.hidden) {
+      run.trace.scrollTop = run.trace.scrollHeight;
+    }
+    if (!opts.silent) scrollDown();
+    return entry;
+  }
+
+  function demoteCurrentAnswer() {
+    const current = state.current;
+    const text = current && current.buf.trim() ? current.buf.trim() : "";
+    if (current) {
+      current.wrap.remove();
+      state.current = null;
+    }
+    if (!text) return;
+    const run = ensureLiveRun();
+    addRunStep(run, "note", "说明", oneLine(text, 180), { icon: "file" });
+    setRunLive(run, "正在执行", oneLine(text, 150));
     scrollDown();
   }
 
-  function addStaticThinking(text) {
-    const block = createThinkingBlock();
-    block.body.textContent = text;
+  function createRunToolStep(run, toolId, toolName, args, live = false) {
+    hideEmpty();
+    const summary = toolSummary(args) || toolName || "工具";
+    const entry = addRunStep(run, "tool", runToolLabel(toolName), summary, {
+      icon: toolPresentation(toolName).icon,
+      toolId,
+      args,
+      expandable: true,
+      state: live ? "running" : "ok",
+      silent: !live,
+    });
+    entry.toolName = toolName || "";
+    entry.setOpen = (open) => {
+      if (!entry.detailEl) return;
+      entry.detailEl.hidden = !open;
+      entry.row.dataset.open = open ? "true" : "false";
+    };
+    if (live) {
+      entry.iconEl.innerHTML = icon(toolPresentation(toolName).icon, "icon spin");
+      run.lastToolStatus = "";
+      setRunLive(run, `执行${runToolLabel(toolName)}`, summary);
+    } else {
+      entry.iconEl.innerHTML = icon("check", "icon");
+    }
+    if (toolId) state.tools.set(toolId, entry);
+    return entry;
   }
 
   function createToolCard(toolId, toolName, args) {
-    hideEmpty();
-    finalizeAssistant();
-    state.thinking = null;
-
-    const presentation = toolPresentation(toolName);
-    const change = fileChangeInfo(toolName, args, "");
-    const card = el("div", "tool");
-    card.dataset.state = "running";
-    if (toolId) card.dataset.toolId = toolId;
-    if (change) {
-      card.classList.add("file-card");
-      card.dataset.filePath = change.path;
-    }
-    card.innerHTML =
-      '<button class="tool-head" type="button">' +
-      icon(presentation.icon, "icon tool-icon spin") +
-      `<span class="tool-name">${escapeHtml(toolName || "工具")}</span>` +
-      `<span class="tool-sum">${escapeHtml(change ? shortPath(change.path) : toolSummary(args))}</span>` +
-      (change
-        ? '<span class="file-diffstat"></span><span class="tool-open" data-open-file="1" title="在文件面板中打开">查看</span>'
-        : "") +
-      '<span class="tool-time"></span>' +
-      icon("chevron", "icon tool-chev") +
-      "</button>" +
-      '<div class="tool-body" hidden></div>';
-
-    const body = card.querySelector(".tool-body");
-    const toggle = () => {
-      const open = body.hidden;
-      body.hidden = !open;
-      card.dataset.open = open ? "true" : "false";
-    };
-    card.querySelector(".tool-head").addEventListener("click", (event) => {
-      if (event.target.closest("[data-open-file]") && change) {
-        event.stopPropagation();
-        openFile(change.path);
-        return;
-      }
-      toggle();
-    });
-
-    els.messages.appendChild(card);
-    const entry = {
-      card,
-      body,
-      args: args || {},
-      icon: card.querySelector(".tool-icon"),
-      time: card.querySelector(".tool-time"),
-      stat: card.querySelector(".file-diffstat"),
-      setOpen(open) {
-        body.hidden = !open;
-        card.dataset.open = open ? "true" : "false";
-      },
-    };
-    if (toolId) state.tools.set(toolId, entry);
-    scrollDown();
-    return entry;
+    demoteCurrentAnswer();
+    const run = ensureLiveRun();
+    run.liveThinking = null;
+    return createRunToolStep(run, toolId, toolName, args, true);
   }
 
   function finishTool(toolId, toolName, output, isError, elapsed) {
     let entry = toolId ? state.tools.get(toolId) : null;
-    if (!entry) entry = createToolCard(toolId, toolName, {});
-    entry.icon.classList.remove("spin");
-    entry.icon.innerHTML = `<use href="#i-${isError ? "x" : "check"}"></use>`;
-    entry.card.dataset.state = isError ? "error" : "ok";
-    entry.time.textContent = formatElapsed(elapsed);
-    entry.body.innerHTML = renderToolOutput(output);
+    if (!entry) {
+      if (!state.run) return;
+      entry = createRunToolStep(state.run, toolId, toolName, {}, false);
+    }
+    entry.iconEl.innerHTML = icon(isError ? "x" : "check", "icon");
+    entry.row.dataset.state = isError ? "error" : "ok";
+    entry.timeEl.textContent = formatElapsed(elapsed);
+    if (entry.detailEl) entry.detailEl.innerHTML = renderToolOutput(output);
 
     const change = fileChangeInfo(toolName, entry.args, output);
     if (change && !isError) {
       change.diff = extractDiff(output);
-      if (entry.stat) {
-        entry.stat.innerHTML =
-          `<span class="add">+${change.additions || 0}</span>` +
-          `<span class="del">-${change.removals || 0}</span>`;
-      }
       recordChangedFile(change);
     }
 
-    entry.setOpen(Boolean(isError) || /(^|\n)@@ /.test(String(output || "")));
+    if (entry.run && entry.run.live && !entry.run.completed) {
+      entry.run.liveThinking = null;
+      const outLine = oneLine(output, 150);
+      const label = runToolLabel(toolName);
+      entry.run.lastToolStatus = label === "运行命令" ? "执行了命令" : `已${label}`;
+      setRunLive(
+        entry.run,
+        `${entry.run.lastToolStatus}，正在思考下一步`,
+        outLine || oneLine(toolSummary(entry.args), 150),
+      );
+    }
+    scrollDown();
+  }
+
+  function addThinking(text) {
+    if (state.run && state.run.completed) state.run = null;
+    const run = ensureLiveRun();
+    if (!run.liveThinking) {
+      run.liveThinking = addRunStep(run, "thinking", "思考", "正在思考…", {
+        icon: "spark",
+        silent: true,
+      });
+      run.liveThinking.buf = "";
+    }
+    run.liveThinking.buf += text;
+    const snippet = rollingLine(run.liveThinking.buf, 180);
+    run.liveThinking.textEl.textContent = snippet || "正在思考…";
+    const prefix = run.lastToolStatus
+      ? `${run.lastToolStatus}，正在思考下一步`
+      : "正在思考下一步";
+    setRunLive(run, prefix, snippet || "正在思考…");
     scrollDown();
   }
 
@@ -1661,6 +1901,8 @@
     els.input.value = "";
     autoGrow();
     hideCommandMenu();
+    finalizeAssistant();
+    stopLiveRun();
     addUserMessage(text);
     send("user_message", { content: text });
     setStreaming(true);
@@ -2023,21 +2265,20 @@
         break;
 
       case "stream_end":
-        finalizeAssistant();
+        removeTyping();
+        renderAssistantPreview();
         break;
 
       case "tool_use":
         removeTyping();
         createToolCard(data.toolId, data.toolName, data.args);
         addActivity(data.toolId, data.toolName, data.args);
-        showTyping();
         break;
 
       case "tool_result":
         removeTyping();
         finishTool(data.toolId, data.toolName, data.output, data.isError, data.elapsed);
         finishActivity(data.toolId, data.isError, data.elapsed);
-        if (state.streaming) showTyping();
         break;
 
       case "permission_request":
@@ -2078,10 +2319,12 @@
         break;
 
       case "loop_complete":
+        if (state.run) completeRun(state.run, data.elapsed, "done");
         endStream();
         break;
 
       case "cancelled":
+        if (state.run) completeRun(state.run, null, "stopped");
         addNotice("system", "已停止。");
         endStream();
         break;
@@ -2110,6 +2353,7 @@
         break;
 
       case "error":
+        if (state.run) completeRun(state.run, null, "error");
         addNotice("error", data.message || "出现了错误。");
         endStream();
         setStatus("error", "出错");
@@ -2140,6 +2384,10 @@
   }
 
   function endStream() {
+    if (state.run && !state.run.completed) {
+      completeRun(state.run, null, "done");
+    }
+    stopLiveRun();
     setStreaming(false);
     state.thinking = null;
     removeTyping();
@@ -2151,23 +2399,96 @@
     setStatus("ready", "就绪");
   }
 
+  function renderHistoryTurn(entries) {
+    if (!entries || !entries.length) return;
+
+    let lastTool = -1;
+    let lastAssistant = -1;
+    for (let i = 0; i < entries.length; i += 1) {
+      if (entries[i].role === "tool") lastTool = i;
+      if (entries[i].role === "assistant" && String(entries[i].text || "").trim()) {
+        lastAssistant = i;
+      }
+    }
+
+    let finalText = "";
+    let traceEntries = [];
+    if (lastAssistant > lastTool) {
+      const finalParts = [];
+      for (let i = 0; i < entries.length; i += 1) {
+        const entry = entries[i];
+        if (
+          i > lastTool &&
+          entry.role === "assistant" &&
+          String(entry.text || "").trim()
+        ) {
+          finalParts.push(String(entry.text).trim());
+        } else {
+          traceEntries.push(entry);
+        }
+      }
+      finalText = finalParts.join("\n\n");
+    } else {
+      traceEntries = entries.slice();
+    }
+
+    traceEntries = traceEntries.filter((entry) => {
+      if (entry.role === "tool") return true;
+      return (
+        (entry.role === "thinking" || entry.role === "assistant") &&
+        String(entry.text || "").trim().length > 0
+      );
+    });
+
+    if (traceEntries.length) {
+      const run = createRunBlock();
+      run.live = false;
+      for (const entry of traceEntries) {
+        if (entry.role === "thinking") {
+          addRunStep(run, "thinking", "思考", oneLine(entry.text, 180), {
+            icon: "spark",
+            silent: true,
+          });
+        } else if (entry.role === "assistant") {
+          addRunStep(run, "note", "说明", oneLine(entry.text, 180), {
+            icon: "file",
+            silent: true,
+          });
+        } else if (entry.role === "tool") {
+          createRunToolStep(run, entry.toolId, entry.toolName, entry.args, false);
+          finishTool(entry.toolId, entry.toolName, entry.output, entry.isError, 0);
+          addActivity(entry.toolId, entry.toolName, entry.args);
+          finishActivity(entry.toolId, entry.isError, 0);
+        }
+      }
+      finalizeStaticRun(run, "已完成");
+    }
+
+    if (finalText) addStaticAssistant(finalText);
+  }
+
   function renderHistory(data) {
     resetTranscript();
     hideEmpty();
     const entries = Array.isArray(data.entries) ? data.entries : [];
     if (!entries.length) els.empty.hidden = false;
 
+    let group = [];
+    const flush = () => {
+      if (group.length) {
+        renderHistoryTurn(group);
+        group = [];
+      }
+    };
     for (const entry of entries) {
-      if (entry.role === "user") addUserMessage(entry.text || "");
-      else if (entry.role === "assistant") addStaticAssistant(entry.text || "");
-      else if (entry.role === "thinking") addStaticThinking(entry.text || "");
-      else if (entry.role === "tool") {
-        createToolCard(entry.toolId, entry.toolName, entry.args);
-        finishTool(entry.toolId, entry.toolName, entry.output, entry.isError, 0);
-        addActivity(entry.toolId, entry.toolName, entry.args);
-        finishActivity(entry.toolId, entry.isError, 0);
+      if (entry.role === "user") {
+        flush();
+        addUserMessage(entry.text || "");
+      } else {
+        group.push(entry);
       }
     }
+    flush();
 
     if (data.title) {
       state.title = data.title;
