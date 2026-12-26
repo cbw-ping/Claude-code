@@ -58,10 +58,11 @@ class WorktreeManager:
         )
 
     def can_create_worktree(self) -> bool:
-        """当前目录是否具备创建 worktree 的条件：在 Git 仓库内且已有提交。
+        """当前目录是否适合创建团队 worktree。
 
-        团队队友在非 Git 目录或尚无提交的仓库里应降级为共享工作区，
-        不能因为 worktree 不可用就拒绝启动。
+        需要同时满足：在 Git 仓库内、已有提交、且提交里至少有一个已跟踪文件。
+        最后一条很重要：空提交仓库的 worktree 里看不到任何项目文件，队友会
+        像在空目录里工作；这种情况应降级为共享工作区。
         """
         if not Path(self.repo_root).is_dir():
             return False
@@ -70,7 +71,10 @@ class WorktreeManager:
             if inside.returncode != 0 or inside.stdout.strip() != "true":
                 return False
             head = self._run_git(["rev-parse", "--verify", "HEAD"])
-            return head.returncode == 0
+            if head.returncode != 0:
+                return False
+            tracked = self._run_git(["ls-files"])
+            return tracked.returncode == 0 and bool(tracked.stdout.strip())
         except (OSError, subprocess.SubprocessError):
             return False
 

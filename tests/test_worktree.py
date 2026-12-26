@@ -205,6 +205,28 @@ def manager(git_repo):
     )
 
 class TestWorktreeManager:
+    def test_can_create_worktree_requires_tracked_files(self, tmp_path):
+        plain = tmp_path / "plain"
+        plain.mkdir()
+        assert WorktreeManager(str(plain)).can_create_worktree() is False
+
+        repo = tmp_path / "empty-commit-repo"
+        repo.mkdir()
+        subprocess.run(["git", "init"], cwd=str(repo), capture_output=True, check=True)
+        subprocess.run(["git", "config", "user.email", "test@test.com"], cwd=str(repo), capture_output=True, check=True)
+        subprocess.run(["git", "config", "user.name", "Test"], cwd=str(repo), capture_output=True, check=True)
+        subprocess.run(
+            ["git", "commit", "--allow-empty", "-m", "empty"], cwd=str(repo),
+            capture_output=True, check=True,
+        )
+        # 只有空提交、没有跟踪任何文件的仓库，worktree 将是空的，不能用于队友。
+        assert WorktreeManager(str(repo)).can_create_worktree() is False
+
+        (repo / "README.md").write_text("hello\n", encoding="utf-8")
+        subprocess.run(["git", "add", "README.md"], cwd=str(repo), capture_output=True, check=True)
+        subprocess.run(["git", "commit", "-m", "add readme"], cwd=str(repo), capture_output=True, check=True)
+        assert WorktreeManager(str(repo)).can_create_worktree() is True
+
     @pytest.mark.asyncio
     async def test_create(self, manager, git_repo):
         wt = await manager.create("test-feature")
