@@ -1585,7 +1585,7 @@
         "</span>" +
         '<span class="run-sub">' +
           '<span class="run-pulse"></span>' +
-          '<span class="run-elapsed">深度探索中，用时 0 秒 ...</span>' +
+          '<span class="run-elapsed">思考中，用时 0 秒 ...</span>' +
         "</span>" +
       "</span>" +
       '<span class="run-count"></span>' +
@@ -1638,7 +1638,7 @@
     const tick = () => {
       if (run.completed) return;
       const sec = (performance.now() - run.startedAt) / 1000;
-      run.elapsedEl.textContent = `深度探索中，用时 ${formatDuration(sec)} ...`;
+      run.elapsedEl.textContent = `思考中，用时 ${formatDuration(sec)} ...`;
     };
     tick();
     run.timer = setInterval(tick, 1000);
