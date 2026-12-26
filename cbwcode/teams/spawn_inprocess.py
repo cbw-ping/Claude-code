@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
 from cbwcode.teams import protocol
 from cbwcode.teams.mailbox import Mailbox, MailboxMessage, create_message
@@ -105,15 +105,45 @@ async def _run_plan_approval(
     member_name: str,
     agent: Any,
     progress: TeammateProgress,
+    *,
+    team_name: str = "",
+    plan_approver: Callable[[str, str, str], Awaitable[tuple[bool, str]]] | None = None,
 ) -> str:
-    """把计划发给 lead，阻塞等待批复，返回下一轮该喂给模型的 prompt。
+    """提交计划并等待批复，返回下一轮该喂给模型的 prompt。
 
-    队友这时候手上是只读权限，等多久都不会造成破坏，所以这里不设超时：
-    与其超时后自作主张开始改文件，不如一直等着，由用户从 lead 那边推进。
+    桌面端会注入 ``plan_approver``，把计划交给人类审批；其余前端沿用
+    Lead 邮箱审批。队友在等待期间保持只读 Plan 模式，不设超时，避免
+    在无人确认时自作主张开始改文件。
     """
-    req = protocol.plan_approval_request(member_name, lead_key, _read_plan_for_review(agent))
-    mailbox.write(lead_key, req)
+    from cbwcode.permissions.modes import PermissionMode
+
+    plan_text = _read_plan_for_review(agent)
     progress.status = "awaiting plan approval"
+
+    if plan_approver is not None:
+        try:
+            approved, feedback = await plan_approver(team_name, member_name, plan_text)
+        except asyncio.CancelledError:
+            progress.status = "stopped"
+            raise
+        except Exception as e:
+            progress.status = "running"
+            return (
+                f"人工计划审批失败：{e}。不要自行执行修改，等待用户重新审批。"
+            )
+        progress.status = "running"
+        if approved:
+            # 背景队友没有权限弹窗；批准后按 TUI/文档约定切到 bypass。
+            agent.set_permission_mode(PermissionMode.BYPASS)
+            return "用户已批准你的计划，现在按计划开始执行。"
+        feedback = (feedback or "").strip() or "未提供具体修改意见"
+        return (
+            f"用户驳回了你的计划，修改意见：{feedback}\n"
+            "请据此修订计划后再次提交。"
+        )
+
+    req = protocol.plan_approval_request(member_name, lead_key, plan_text)
+    mailbox.write(lead_key, req)
     req_id = protocol.request_id_of(req)
 
     while True:
@@ -122,11 +152,10 @@ async def _run_plan_approval(
             # 只认对应这次请求的批复，别的消息留到下一轮再处理
             if (m.type == protocol.PLAN_APPROVAL_RESPONSE
                     and protocol.request_id_of(m) == req_id):
+                progress.status = "running"
                 if protocol.approved(m):
-                    # 批准后切回正常权限，队友可以改文件了
-                    from cbwcode.permissions.modes import PermissionMode
-
-                    agent.set_permission_mode(PermissionMode.DEFAULT)
+                    # 批准后切换为背景队友的 bypass 权限，允许开始修改。
+                    agent.set_permission_mode(PermissionMode.BYPASS)
                     return "Lead 已批准你的计划，现在按计划开始执行。"
                 return (
                     f"Lead 驳回了你的计划，修改意见：{m.text}\n"
@@ -176,6 +205,7 @@ def spawn_inprocess_teammate(
     team_name: str = "",
     mailbox: Mailbox | None = None,
     lead_key: str = LEAD_NAME,
+    plan_approver: Callable[[str, str, str], Awaitable[tuple[bool, str]]] | None = None,
 ) -> InProcessTeammateHandle:
 
     # Create progress tracker and attach to member if provided
@@ -223,6 +253,9 @@ def spawn_inprocess_teammate(
             idle_reason = "available"
 
             while True:
+                progress.status = "running"
+                if member is not None:
+                    member.is_active = True
                 # 注入本轮开始前邮箱里堆积的消息
                 if mailbox is not None:
                     reminder = _inject_pending_messages(mailbox, name)
@@ -243,6 +276,8 @@ def spawn_inprocess_teammate(
                 # 没有 mailbox 时退化为单次执行（向后兼容旧调用方式）
                 if mailbox is None:
                     progress.status = "completed"
+                    if member is not None:
+                        member.is_active = False
                     return result
 
                 # 更新进度状态
@@ -257,13 +292,21 @@ def spawn_inprocess_teammate(
                 # 发一条 "available" 会让 lead 误以为可以塞新任务过来。
                 if _plan_mode_active(agent):
                     next_prompt = await _run_plan_approval(
-                        mailbox, lead_key, name, agent, progress,
+                        mailbox,
+                        lead_key,
+                        name,
+                        agent,
+                        progress,
+                        team_name=team_name,
+                        plan_approver=plan_approver,
                     )
                     continue
 
                 # 通知 lead 本轮已完成。写到 lead 实际读取的邮箱键（lead_agent_id）：
                 # lead 侧 drain_lead_mailbox / SendMessage 都按 lead_agent_id 存取，
                 # 外部 worker 进程用同一个键才能让 idle 通知回传到 lead。
+                if member is not None:
+                    member.is_active = False
                 mailbox.write(
                     lead_key,
                     _create_idle_notification(name, idle_reason),
@@ -283,15 +326,21 @@ def spawn_inprocess_teammate(
                             True, "acknowledged, shutting down",
                         ))
                     progress.status = "completed"
+                    if member is not None:
+                        member.is_active = False
                     return result
 
                 next_prompt = new_prompt
 
         except asyncio.CancelledError:
             progress.status = "stopped"
+            if member is not None:
+                member.is_active = False
             raise
         except Exception:
             progress.status = "failed"
+            if member is not None:
+                member.is_active = False
             raise
 
     task = asyncio.create_task(_run(), name=f"teammate-{name}")

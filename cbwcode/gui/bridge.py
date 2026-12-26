@@ -17,6 +17,7 @@ import logging
 import os
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urljoin, urlsplit, urlunsplit
@@ -111,6 +112,10 @@ class DesktopBridge(RemoteServer):
         self._persist_from = 0
         # 用户点了停止：父类没有专门的结束事件，等这轮真正退出后由这里补发
         self._cancel_requested = False
+        # 人机协同：队友计划审批与状态轮询
+        self._pending_team_approvals: dict[str, asyncio.Future[tuple[bool, str]]] = {}
+        self._pending_team_approval_payloads: dict[str, dict[str, Any]] = {}
+        self._status_poll_task: asyncio.Task[None] | None = None
 
     # ------------------------------------------------------------------
     # 启动
@@ -134,6 +139,7 @@ class DesktopBridge(RemoteServer):
         self._store_active_runtime()
         self._start_worktree_cleanup()
         self._start_background_notification_polling()
+        self._start_status_polling()
         for project in self._known_projects():
             try:
                 SessionManager(str(project)).cleanup_empty()
@@ -155,6 +161,12 @@ class DesktopBridge(RemoteServer):
             self.ready.set()
             log.info("GUI bridge listening on %s", self.url)
             await asyncio.Future()
+
+    def _activate_runtime(self, runtime) -> None:
+        super()._activate_runtime(runtime)
+        if self.agent is not None:
+            # 仅桌面端注入：规划型队友的计划交给人类审批；TUI/Remote 仍走 Lead 审批。
+            self.agent.team_plan_approver = self._request_team_plan_approval
 
     # ------------------------------------------------------------------
     # 静态资源
@@ -634,17 +646,7 @@ class DesktopBridge(RemoteServer):
 
         teams: list[dict[str, Any]] = []
         if self.team_manager is not None:
-            for name in self.team_manager.list_teams():
-                team = self.team_manager.get_team(name)
-                if team is None:
-                    continue
-                teams.append(
-                    {
-                        "name": name,
-                        "members": len(team.members),
-                        "description": team.description,
-                    }
-                )
+            teams = self.team_manager.teams_snapshot()
         return {"tokens": tokens, "tasks": tasks, "teams": teams}
 
     async def _broadcast_status(self) -> None:
@@ -750,6 +752,15 @@ class DesktopBridge(RemoteServer):
                 self._cancel_event.set()
                 self._cancel_requested = True
             return True
+        if msg_type == "team_stop_member":
+            await self._handle_team_stop_member(data)
+            return True
+        if msg_type == "team_send_message":
+            await self._handle_team_send_message(data)
+            return True
+        if msg_type == "team_plan_approval_response":
+            self._handle_team_plan_approval_response(data)
+            return True
         if msg_type == "refresh_environment":
             # 左侧栏刷新按钮：重新扫描 skills / MCP 并广播
             if self.skill_loader is not None and self.skill_loader.needs_reload():
@@ -768,6 +779,8 @@ class DesktopBridge(RemoteServer):
                     ),
                     "streaming": self._streaming,
                     "pendingInteraction": self._pending_interaction_snapshot(),
+                    "pendingTeamApproval": self._pending_team_approval_snapshot(),
+                    "pendingTeamApprovals": self._pending_team_approval_snapshots(),
                 },
             }
             if connection is not None:
@@ -776,6 +789,163 @@ class DesktopBridge(RemoteServer):
                 await self._broadcast(payload)
             return True
         return False
+
+    # ------------------------------------------------------------------
+    # 团队可观察 / 可控制 / 人类审批
+    # ------------------------------------------------------------------
+
+    def _start_status_polling(self) -> None:
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        if self._status_poll_task is not None and not self._status_poll_task.done():
+            return
+        self._status_poll_task = asyncio.create_task(self._poll_status_loop())
+
+    async def _poll_status_loop(self) -> None:
+        while True:
+            await asyncio.sleep(1.0)
+            if not self._connections:
+                continue
+            has_teams = bool(
+                self.team_manager is not None and self.team_manager.list_teams()
+            )
+            has_running_tasks = bool(
+                self.task_manager is not None
+                and any(t.status == "running" for t in self.task_manager.list_tasks())
+            )
+            if has_teams or has_running_tasks:
+                await self._broadcast_status()
+
+    def _pending_team_approval_snapshot(self) -> dict[str, Any] | None:
+        if not self._pending_team_approval_payloads:
+            return None
+        return next(iter(self._pending_team_approval_payloads.values()))
+
+    def _pending_team_approval_snapshots(self) -> list[dict[str, Any]]:
+        return list(self._pending_team_approval_payloads.values())
+
+    async def _request_team_plan_approval(
+        self, team_name: str, member_name: str, plan: str
+    ) -> tuple[bool, str]:
+        """供规划型队友调用的桌面端人工审批入口。"""
+        request_id = f"teamplan_{time.time_ns()}"
+        loop = asyncio.get_running_loop()
+        future: asyncio.Future[tuple[bool, str]] = loop.create_future()
+        payload = {
+            "id": request_id,
+            "teamName": team_name,
+            "memberName": member_name,
+            "plan": plan,
+        }
+        self._pending_team_approvals[request_id] = future
+        self._pending_team_approval_payloads[request_id] = {
+            "type": "team_plan_approval_request",
+            "data": payload,
+        }
+        await self._broadcast({"type": "team_plan_approval_request", "data": payload})
+        await self._broadcast_status()
+        try:
+            return await future
+        finally:
+            self._pending_team_approvals.pop(request_id, None)
+            self._pending_team_approval_payloads.pop(request_id, None)
+            await self._broadcast({
+                "type": "team_plan_approval_closed",
+                "data": {"id": request_id},
+            })
+            await self._broadcast_status()
+
+    def _handle_team_plan_approval_response(self, data: dict[str, Any]) -> None:
+        request_id = str(data.get("id", ""))
+        future = self._pending_team_approvals.pop(request_id, None)
+        if future is None or future.done():
+            return
+        future.set_result(
+            (bool(data.get("approve")), str(data.get("feedback", "") or ""))
+        )
+
+    def _reject_pending_team_approvals(
+        self, team_name: str, member_name: str, reason: str
+    ) -> None:
+        for request_id, future in list(self._pending_team_approvals.items()):
+            if future.done():
+                continue
+            payload = self._pending_team_approval_payloads.get(request_id, {})
+            info = payload.get("data", {})
+            if (
+                info.get("teamName") == team_name
+                and info.get("memberName") == member_name
+            ):
+                future.set_result((False, reason))
+
+    async def _handle_team_stop_member(self, data: dict[str, Any]) -> None:
+        if self.team_manager is None:
+            await self._broadcast({
+                "type": "error",
+                "data": {"message": "团队管理器未初始化"},
+            })
+            return
+        team_name = str(data.get("teamName", ""))
+        member_name = str(data.get("memberName", ""))
+        team = self.team_manager.get_team(team_name) if team_name else None
+        member = team.get_member(member_name) if team is not None else None
+        if team is None or member is None:
+            await self._broadcast({
+                "type": "error",
+                "data": {"message": f"未找到队友：{team_name}/{member_name}"},
+            })
+            return
+
+        self._reject_pending_team_approvals(
+            team_name, member.name, "队友已被用户停止"
+        )
+        stopped_name = member.name
+        result = self.team_manager.stop_member(member_name, team_name=team_name)
+        stopped = bool(result and result[1])
+        await self._broadcast({
+            "type": "system",
+            "data": {
+                "message": (
+                    f"已停止队友 @{stopped_name}"
+                    if stopped
+                    else f"队友 @{stopped_name} 已不在运行状态"
+                )
+            },
+        })
+        await self._broadcast_status()
+
+    async def _handle_team_send_message(self, data: dict[str, Any]) -> None:
+        if self.team_manager is None:
+            await self._broadcast({
+                "type": "error",
+                "data": {"message": "团队管理器未初始化"},
+            })
+            return
+        team_name = str(data.get("teamName", ""))
+        member_name = str(data.get("memberName", ""))
+        content = str(data.get("content", "")).strip()
+        if not content:
+            await self._broadcast({
+                "type": "error",
+                "data": {"message": "消息内容不能为空"},
+            })
+            return
+        ok, message = self.team_manager.send_message_to_member(
+            team_name, member_name, content, from_agent="user"
+        )
+        if not ok:
+            await self._broadcast({
+                "type": "error",
+                "data": {"message": message},
+            })
+            return
+        await self._broadcast({
+            "type": "system",
+            "data": {"message": f"已向队友 @{message} 发送消息"},
+        })
+        await self._broadcast_status()
 
     async def _set_permission_mode(self, raw: str) -> None:
         try:
@@ -819,6 +989,8 @@ class DesktopBridge(RemoteServer):
                     ),
                     "streaming": self._streaming,
                     "pendingInteraction": self._pending_interaction_snapshot(),
+                    "pendingTeamApproval": self._pending_team_approval_snapshot(),
+                    "pendingTeamApprovals": self._pending_team_approval_snapshots(),
                 },
             }
         )

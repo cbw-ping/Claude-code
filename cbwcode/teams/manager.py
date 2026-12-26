@@ -30,7 +30,13 @@ class TeamError(Exception):
 
 
 class TeamManager:
-    def __init__(self, worktree_manager: Any = None, trace_manager: Any = None) -> None:
+    def __init__(
+        self,
+        worktree_manager: Any = None,
+        trace_manager: Any = None,
+        teammate_mode: str = "",
+        is_interactive: bool = True,
+    ) -> None:
         self._teams: dict[str, AgentTeam] = {}
         self._task_stores: dict[str, SharedTaskStore] = {}
         self._mailboxes: dict[str, Mailbox] = {}
@@ -40,14 +46,24 @@ class TeamManager:
         self._worktree_manager = worktree_manager
         self._trace_manager = trace_manager
         self._teammate_team_map: dict[str, str] = {}  # agent_id -> team_name
+        # 前端级默认策略：桌面端传入 in-process / False，避免自动创建团队时
+        # 因进程恰好在 tmux 中而意外走外部窗格。
+        self._default_teammate_mode = teammate_mode
+        self._default_is_interactive = is_interactive
 
     def detect_backend(
         self,
         teammate_mode: str = "",
-        is_interactive: bool = True,
+        is_interactive: bool | None = None,
     ) -> BackendType:
+        mode = teammate_mode or self._default_teammate_mode
+        interactive = (
+            self._default_is_interactive
+            if is_interactive is None
+            else is_interactive
+        )
         if self._detected_backend is None:
-            self._detected_backend = detect_backend(teammate_mode, is_interactive)
+            self._detected_backend = detect_backend(mode, interactive)
         return self._detected_backend
 
 
@@ -162,7 +178,9 @@ class TeamManager:
         return self._pane_ids.get(agent_id)
 
 
-    def stop_member(self, name: str) -> tuple[str, bool] | None:
+    def stop_member(
+        self, name: str, team_name: str | None = None
+    ) -> tuple[str, bool] | None:
         """按队员名中止一个在跑的队员，返回 (团队名, 是否真的停下了一个)。
 
         队员按后端分两条路生出来：in-process 的挂在 _inprocess_handles 上，
@@ -170,7 +188,8 @@ class TeamManager:
         两条都要覆盖，只认其中一条就会漏掉另一种后端派出去的队员。
         找不到该队员时返回 None。
         """
-        for team_name in self.list_teams():
+        candidate_teams = [team_name] if team_name else self.list_teams()
+        for team_name in candidate_teams:
             team = self.get_team(team_name)
             if team is None:
                 continue
@@ -279,6 +298,72 @@ class TeamManager:
                 if hasattr(member, "progress") and member.progress is not None:
                     results.append(member.progress)
         return results
+
+    def teams_snapshot(self) -> list[dict[str, Any]]:
+        """生成团队与队友的可序列化快照，供桌面端观察与控制。"""
+        teams: list[dict[str, Any]] = []
+        for team_name in self.list_teams():
+            team = self.get_team(team_name)
+            if team is None:
+                continue
+            members: list[dict[str, Any]] = []
+            for member in team.members:
+                progress = getattr(member, "progress", None)
+                progress_data = progress.to_dict() if progress is not None else {}
+                status = progress_data.get("status")
+                if not status:
+                    status = "running" if member.is_active else "idle"
+                members.append(
+                    {
+                        "name": member.name,
+                        "agentId": member.agent_id,
+                        "agentType": member.agent_type,
+                        "model": member.model,
+                        "worktreePath": member.worktree_path,
+                        "backendType": member.backend_type,
+                        "isActive": member.is_active,
+                        "status": status,
+                        "tokens": progress_data.get("tokenCount", 0),
+                        "toolUseCount": progress_data.get("toolUseCount", 0),
+                        "activity": progress_data.get("activity", ""),
+                        "recentActivities": progress_data.get("recentActivities", []),
+                        "elapsed": progress_data.get("elapsed", 0.0),
+                        "lastMessage": progress_data.get("lastMessage", ""),
+                    }
+                )
+            teams.append(
+                {
+                    "name": team.name,
+                    "description": team.description,
+                    "leadAgentId": team.lead_agent_id,
+                    "memberCount": len(members),
+                    "members": members,
+                }
+            )
+        return teams
+
+    def send_message_to_member(
+        self,
+        team_name: str,
+        member_name: str,
+        content: str,
+        from_agent: str = "user",
+    ) -> tuple[bool, str]:
+        """桌面端人工向队友发送消息（写入队友邮箱，由队友主循环消费）。"""
+        team = self.get_team(team_name)
+        if team is None:
+            return False, f"团队不存在：{team_name}"
+        member = team.get_member(member_name)
+        if member is None:
+            return False, f"队友不存在：{member_name}"
+        mailbox = self.get_mailbox(team_name)
+        if mailbox is None:
+            return False, f"团队邮箱不存在：{team_name}"
+        mailbox.write(
+            member.agent_id,
+            create_message(from_agent=from_agent, text=content),
+        )
+        return True, member.name
 
     def on_teammate_completed(self, agent_id: str) -> None:
         team_name = self.get_team_for_teammate(agent_id)

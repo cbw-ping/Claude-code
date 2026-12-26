@@ -2135,3 +2135,100 @@ button:not(:disabled),
   word-break: break-word;
 }
 .plan-feedback { min-height: 64px; margin-bottom: 14px; }
+
+
+/* ------------------------------------------------------------------ */
+/* 团队面板与队友控制                                                   */
+/* ------------------------------------------------------------------ */
+
+.team-card {
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-panel);
+}
+.team-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 7px;
+  color: var(--text-soft);
+}
+.team-card-head .team-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.team-card-head .team-count {
+  flex: none;
+  color: var(--dim);
+  font: 10.5px var(--mono);
+}
+.team-member {
+  padding: 7px 8px;
+  margin-top: 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-input) 55%, transparent);
+}
+.team-member-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.team-member-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-bright);
+  font-size: 12px;
+  font-weight: 600;
+}
+.team-status {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--hover-soft);
+  color: var(--dim);
+  font: 10px var(--mono);
+}
+.team-status[data-status="running"] { color: var(--green); background: rgba(76, 195, 138, .12); }
+.team-status[data-status="awaiting plan approval"] { color: var(--amber, #e6b450); background: rgba(230, 180, 80, .14); }
+.team-status[data-status="failed"] { color: var(--red); background: rgba(239, 83, 80, .12); }
+.team-status[data-status="stopped"], .team-status[data-status="completed"] { color: var(--dim); }
+.team-member-meta {
+  margin-top: 4px;
+  color: var(--dim);
+  font: 10.5px/1.45 var(--mono);
+  word-break: break-word;
+}
+.team-member-activity {
+  margin-top: 3px;
+  color: var(--text-soft);
+  font-size: 11px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+.team-member-actions {
+  display: flex;
+  gap: 5px;
+  margin-top: 6px;
+}
+.team-act {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: 10.5px var(--mono);
+  cursor: pointer;
+}
+.team-act:hover { color: var(--text-bright); border-color: var(--border-strong); }
+.team-act.danger { color: var(--red); border-color: rgba(239, 83, 80, .45); }
+.team-act:disabled { opacity: .45; cursor: default; }

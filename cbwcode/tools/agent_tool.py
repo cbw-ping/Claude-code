@@ -429,6 +429,24 @@ class AgentTool(Tool):
         sub_agent.team_name = p.team_name
         sub_agent._team_manager = self._team_manager
 
+        if p.plan_mode_required:
+            # build_teammate_tools 会全局禁用 ExitPlanMode；规划型队友需要
+            # 自己的一份工具实例，并绑定到 sub_agent 的 plan 文件。
+            from cbwcode.prompts import build_plan_mode_reminder
+            from cbwcode.tools.exit_plan_mode import ExitPlanModeTool
+
+            exit_tool = ExitPlanModeTool(
+                is_plan_mode=lambda: sub_agent.plan_mode,
+                plan_exists=lambda: sub_agent._get_plan_path().exists(),
+            )
+            teammate_registry.register(exit_tool)
+            plan_path = str(sub_agent._get_plan_path())
+            sub_agent.instructions_content = (
+                instructions
+                + "\n\n"
+                + build_plan_mode_reminder(plan_path, False, 1)
+            )
+
         # 7. 注册名称和成员信息
         AgentNameRegistry.instance().register(teammate_name, agent_id)
 
@@ -450,13 +468,23 @@ class AgentTool(Tool):
                 p, team, member, backend, wt, agent_id, teammate_name
             )
 
-        # 进程内模式：直接用 task_manager 执行并通知结果
-        task_id = self._task_manager.launch(
+        # 进程内模式：使用与外部 worker 相同的长驻队友主循环，从而支持
+        # 邮箱续派任务、实时 progress、人工/Lead 计划审批与停止控制。
+        from cbwcode.teams.spawn_inprocess import spawn_inprocess_teammate
+
+        mailbox = self._team_manager.get_mailbox(p.team_name)
+        handle = spawn_inprocess_teammate(
             agent=sub_agent,
-            task="" if is_fork else p.prompt,
+            prompt="" if is_fork else p.prompt,
             name=teammate_name,
-            fork_conversation=conversation if is_fork else None,
+            conversation=conversation if is_fork else None,
+            member=member,
+            team_name=p.team_name,
+            mailbox=mailbox,
+            lead_key=team.lead_agent_id,
+            plan_approver=getattr(self._parent_agent, "team_plan_approver", None),
         )
+        self._team_manager.register_inprocess_handle(agent_id, handle)
 
         return ToolResult(
             output=(
@@ -464,8 +492,8 @@ class AgentTool(Tool):
                 f"Agent ID: {agent_id}\n"
                 f"Backend: {backend.value}\n"
                 f"Worktree: {wt.path}\n"
-                f"Task ID: {task_id}\n"
-                f"The system will notify when it completes."
+                f"Status: running\n"
+                f"Use SendMessage to communicate, TaskStop to stop this teammate."
             )
         )
 

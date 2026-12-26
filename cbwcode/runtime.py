@@ -352,6 +352,8 @@ def build_agent_runtime(options: RuntimeOptions) -> AgentRuntime | None:
     team_manager = TeamManager(
         worktree_manager=worktree_manager,
         trace_manager=trace_manager,
+        teammate_mode=options.teammate_mode,
+        is_interactive=options.team_interactive,
     )
 
     registry.register(AgentTool(

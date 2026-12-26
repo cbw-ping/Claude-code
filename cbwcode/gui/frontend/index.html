@@ -364,6 +364,31 @@
   </div>
 </div>
 
+<div class="overlay" id="team-msg-overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="team-msg-title">
+    <h2 id="team-msg-title">给队友发消息</h2>
+    <p class="sub" id="team-msg-target"></p>
+    <textarea class="plan-feedback" id="team-msg-input" rows="3" placeholder="输入要发送给队友的指令或补充信息…"></textarea>
+    <div class="modal-actions">
+      <button class="btn" id="team-msg-cancel" type="button">取消</button>
+      <button class="btn primary" id="team-msg-send" type="button">发送</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="team-plan-overlay" hidden>
+  <div class="modal plan-modal" role="dialog" aria-modal="true" aria-labelledby="team-plan-title">
+    <h2 id="team-plan-title">队友计划等待审批</h2>
+    <p class="sub" id="team-plan-target"></p>
+    <pre class="plan-body" id="team-plan-body"></pre>
+    <textarea class="plan-feedback" id="team-plan-feedback" rows="3" placeholder="驳回时填写修改意见（可选）…"></textarea>
+    <div class="modal-actions">
+      <button class="btn" id="team-plan-reject" type="button">驳回</button>
+      <button class="btn primary" id="team-plan-approve" type="button">批准执行</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="dir-overlay" hidden>
   <div class="modal dir-modal" role="dialog" aria-modal="true" aria-labelledby="dir-title">
     <h2 id="dir-title">选择工作区目录</h2>

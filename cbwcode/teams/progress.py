@@ -100,6 +100,26 @@ class TeammateProgress:
                 return self.last_activity.description
             return self.spinner_verb
 
+    def to_dict(self) -> dict:
+        """线程安全地生成供前端展示的快照。"""
+        with self._lock:
+            activity = self.last_activity.description if self.last_activity else ""
+            return {
+                "name": self.name,
+                "teamName": self.team_name,
+                "status": self.status,
+                "toolUseCount": self.tool_use_count,
+                "tokenCount": self.token_count,
+                "activity": activity or self.spinner_verb,
+                "recentActivities": [
+                    {"toolName": a.tool_name, "description": a.description}
+                    for a in self.recent_activities
+                ],
+                "startedAt": self.start_time,
+                "elapsed": max(0.0, time.monotonic() - self.start_time),
+                "lastMessage": (self.last_message or "")[:1000],
+            }
+
     @staticmethod
     def format_tokens(n: int) -> str:
         if n >= 1_000_000:

@@ -60,6 +60,17 @@
     planFeedbackSubmit: $("plan-feedback-submit"),
     planManual: $("plan-manual"),
     planAuto: $("plan-auto"),
+    teamMsgOverlay: $("team-msg-overlay"),
+    teamMsgTarget: $("team-msg-target"),
+    teamMsgInput: $("team-msg-input"),
+    teamMsgCancel: $("team-msg-cancel"),
+    teamMsgSend: $("team-msg-send"),
+    teamPlanOverlay: $("team-plan-overlay"),
+    teamPlanTarget: $("team-plan-target"),
+    teamPlanBody: $("team-plan-body"),
+    teamPlanFeedback: $("team-plan-feedback"),
+    teamPlanReject: $("team-plan-reject"),
+    teamPlanApprove: $("team-plan-approve"),
     toast: $("toast"),
     envEntry: $("env-entry"),
     envEntryCounts: $("env-entry-counts"),
@@ -130,6 +141,10 @@
     pendingPerm: null,
     pendingAsk: null,
     pendingPlan: null,
+    pendingTeamPlan: null,
+    teamPlanQueue: [],
+    pendingTeamMessage: null,
+    teamSignature: "",
     cmdMatches: [],
     cmdIndex: 0,
     retry: 0,
@@ -1143,17 +1158,213 @@
       .join("");
 
     const teams = Array.isArray(data.teams) ? data.teams : [];
+    renderTeams(teams);
+  }
+
+  const TEAM_STATUS_LABELS = {
+    running: "运行中",
+    idle: "空闲",
+    "awaiting plan approval": "等待计划审批",
+    stopped: "已停止",
+    failed: "失败",
+    completed: "已完成",
+  };
+
+  function teamStatusLabel(status) {
+    return TEAM_STATUS_LABELS[status] || status || "未知";
+  }
+
+  function teamSnapshotSignature(teams) {
+    return JSON.stringify(
+      teams.map((team) => ({
+        name: team.name,
+        members: (Array.isArray(team.members) ? team.members : []).map((m) => [
+          m.name,
+          m.agentId,
+          m.status,
+          m.isActive,
+          m.toolUseCount,
+          m.tokens,
+          m.activity,
+          m.lastMessage,
+        ]),
+      })),
+    );
+  }
+
+  function renderTeams(teams) {
+    if (!els.teamsSection || !els.teamList) return;
     els.teamsSection.hidden = teams.length === 0;
-    els.teamList.innerHTML = teams
-      .map(
-        (team) =>
-          '<div class="team-row">' +
-          icon("users") +
-          `<span class="team-name" title="${escapeHtml(team.description || team.name)}">${escapeHtml(team.name)}</span>` +
-          `<span class="team-count">${team.members || 0} 个成员</span>` +
-          "</div>",
-      )
-      .join("");
+    const signature = teamSnapshotSignature(teams);
+    if (signature === state.teamSignature) return;
+    state.teamSignature = signature;
+    els.teamList.innerHTML = "";
+
+    for (const team of teams) {
+      const members = Array.isArray(team.members) ? team.members : [];
+      const card = el("div", "team-card");
+      const head = el("div", "team-card-head");
+      head.innerHTML =
+        icon("users") +
+        `<span class="team-name">${escapeHtml(team.name || "")}</span>` +
+        `<span class="team-count">${members.length} 个成员</span>`;
+      if (team.description) head.title = team.description;
+      card.appendChild(head);
+
+      if (!members.length) {
+        const empty = el("div", "team-member-meta", "暂无队友");
+        card.appendChild(empty);
+      }
+
+      for (const m of members) {
+        const row = el("div", "team-member");
+        const top = el("div", "team-member-top");
+        const nameEl = el("span", "team-member-name", `@${escapeHtml(m.name || "teammate")}`);
+        nameEl.title = `${m.agentType || ""} · ${m.model || ""} · ${m.worktreePath || ""}`;
+        top.appendChild(nameEl);
+
+        const status = String(m.status || (m.isActive ? "running" : "idle"));
+        const statusEl = el("span", "team-status");
+        statusEl.dataset.status = status;
+        statusEl.textContent = teamStatusLabel(status);
+        top.appendChild(statusEl);
+        row.appendChild(top);
+
+        const meta = el("div", "team-member-meta");
+        meta.textContent =
+          `${m.agentType || "teammate"} · ${m.backendType || "in-process"} · ` +
+          `${Number(m.toolUseCount) || 0} 次工具调用 · ${fmtTokens(m.tokens)} tokens`;
+        row.appendChild(meta);
+
+        if (m.activity) {
+          const activity = el("div", "team-member-activity");
+          activity.textContent = String(m.activity);
+          if (m.lastMessage) activity.title = String(m.lastMessage).slice(0, 1000);
+          row.appendChild(activity);
+        }
+
+        const actions = el("div", "team-member-actions");
+        const terminal = ["stopped", "completed", "failed"].includes(status);
+
+        const msgBtn = el("button", "team-act", "发消息");
+        msgBtn.type = "button";
+        msgBtn.disabled = terminal;
+        msgBtn.addEventListener("click", () => openTeamMessage(team.name || "", m.name || ""));
+        actions.appendChild(msgBtn);
+
+        const stopBtn = el("button", "team-act", "停止");
+        stopBtn.type = "button";
+        stopBtn.disabled = terminal;
+        let armed = false;
+        let timer = 0;
+        stopBtn.addEventListener("click", () => {
+          if (!armed) {
+            armed = true;
+            stopBtn.classList.add("danger");
+            stopBtn.textContent = "确认停止";
+            timer = setTimeout(() => {
+              armed = false;
+              stopBtn.classList.remove("danger");
+              stopBtn.textContent = "停止";
+            }, 2500);
+            return;
+          }
+          clearTimeout(timer);
+          armed = false;
+          stopBtn.disabled = true;
+          stopBtn.textContent = "停止中…";
+          send("team_stop_member", {
+            teamName: team.name || "",
+            memberName: m.name || "",
+          });
+        });
+        actions.appendChild(stopBtn);
+
+        row.appendChild(actions);
+        card.appendChild(row);
+      }
+      els.teamList.appendChild(card);
+    }
+  }
+
+  function openTeamMessage(teamName, memberName) {
+    state.pendingTeamMessage = { teamName, memberName };
+    els.teamMsgTarget.textContent = `发送给 @${memberName}（团队 ${teamName}）`;
+    els.teamMsgInput.value = "";
+    els.teamMsgOverlay.hidden = false;
+    els.teamMsgInput.focus();
+  }
+
+  function closeTeamMessageModal() {
+    state.pendingTeamMessage = null;
+    els.teamMsgOverlay.hidden = true;
+  }
+
+  function sendTeamMessage() {
+    if (!state.pendingTeamMessage) return;
+    const content = String(els.teamMsgInput.value || "").trim();
+    if (!content) {
+      toast("请输入消息内容");
+      els.teamMsgInput.focus();
+      return;
+    }
+    const { teamName, memberName } = state.pendingTeamMessage;
+    send("team_send_message", { teamName, memberName, content });
+    closeTeamMessageModal();
+    toast("消息已发送给队友");
+  }
+
+  function showTeamPlanApproval(data) {
+    if (state.pendingTeamPlan) {
+      // 多个队友同时提交计划时排队，逐个由人审批。
+      state.teamPlanQueue.push(data);
+      return;
+    }
+    state.pendingTeamPlan = {
+      id: data.id,
+      teamName: data.teamName || "",
+      memberName: data.memberName || "",
+    };
+    els.teamPlanTarget.textContent =
+      `@${data.memberName || "teammate"} · 团队 ${data.teamName || ""}`;
+    els.teamPlanBody.textContent = data.plan || "（计划内容为空）";
+    els.teamPlanFeedback.value = "";
+    els.teamPlanOverlay.hidden = false;
+    setStatus("permission", "等待队友计划审批");
+    els.teamPlanApprove.focus();
+  }
+
+  function showNextTeamPlan() {
+    const next = state.teamPlanQueue.shift();
+    if (next) {
+      state.pendingTeamPlan = null;
+      showTeamPlanApproval(next);
+    }
+  }
+
+  function closeTeamPlanModal() {
+    state.pendingTeamPlan = null;
+    els.teamPlanOverlay.hidden = true;
+  }
+
+  function respondTeamPlan(approve) {
+    if (!state.pendingTeamPlan) return;
+    const feedback = approve ? "" : String(els.teamPlanFeedback.value || "").trim();
+    const id = state.pendingTeamPlan.id;
+    closeTeamPlanModal();
+    send("team_plan_approval_response", { id, approve, feedback });
+    setStatus(state.streaming ? "working" : "ready", state.streaming ? "运行中" : "就绪");
+    showNextTeamPlan();
+  }
+
+  function restorePendingTeamApproval(payload) {
+    if (!payload || payload.type !== "team_plan_approval_request") return;
+    showTeamPlanApproval(payload.data || {});
+  }
+
+  function restorePendingTeamApprovals(payloads) {
+    if (!Array.isArray(payloads)) return;
+    for (const payload of payloads) restorePendingTeamApproval(payload);
   }
 
   function addActivity(toolId, toolName, args) {
@@ -1839,6 +2050,19 @@
         showPlanApproval(data);
         break;
 
+      case "team_plan_approval_request":
+        showTeamPlanApproval(data);
+        break;
+
+      case "team_plan_approval_closed":
+        if (state.pendingTeamPlan && state.pendingTeamPlan.id === data.id) {
+          closeTeamPlanModal();
+          showNextTeamPlan();
+        } else {
+          state.teamPlanQueue = state.teamPlanQueue.filter((item) => item.id !== data.id);
+        }
+        break;
+
       case "usage":
         state.usage = {
           input: Number(data.inputTokens) || 0,
@@ -1872,6 +2096,11 @@
       case "session_history":
         renderHistory(data);
         restorePendingInteraction(data.pendingInteraction);
+        if (Array.isArray(data.pendingTeamApprovals)) {
+          restorePendingTeamApprovals(data.pendingTeamApprovals);
+        } else {
+          restorePendingTeamApproval(data.pendingTeamApproval);
+        }
         break;
 
       case "error":
@@ -2189,6 +2418,11 @@
   els.planManual.addEventListener("click", () => respondPlanApproval("manual"));
   els.planAuto.addEventListener("click", () => respondPlanApproval("yolo"));
 
+  els.teamMsgCancel.addEventListener("click", closeTeamMessageModal);
+  els.teamMsgSend.addEventListener("click", sendTeamMessage);
+  els.teamPlanReject.addEventListener("click", () => respondTeamPlan(false));
+  els.teamPlanApprove.addEventListener("click", () => respondTeamPlan(true));
+
   const appEl = document.querySelector(".app");
 
   els.panelToggle.addEventListener("click", () => {
@@ -2406,6 +2640,8 @@
     if (event.key === "Escape") {
       if (!els.settingsMenu.hidden) { event.preventDefault(); setSettingsMenu(false); return; }
       if (!els.modeMenu.hidden) { event.preventDefault(); setModeMenu(false); return; }
+      if (!els.teamMsgOverlay.hidden) { event.preventDefault(); closeTeamMessageModal(); return; }
+      if (!els.teamPlanOverlay.hidden) { event.preventDefault(); return; }
       if (!els.planOverlay.hidden) { event.preventDefault(); respondPlanApproval("cancel"); return; }
       if (!els.askOverlay.hidden) { event.preventDefault(); cancelAskUser(); return; }
       if (!els.permOverlay.hidden) { event.preventDefault(); respondPermission("deny"); return; }
