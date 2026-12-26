@@ -58,7 +58,8 @@ def _extract_text(content: list[Any]) -> str:
         if isinstance(block, mcp_types.TextContent):
             parts.append(block.text)
         elif isinstance(block, mcp_types.ImageContent):
-            parts.append(f"[image: {block.mime_type}]")
+            mime = getattr(block, "mime_type", None) or getattr(block, "mimeType", "")
+            parts.append(f"[image: {mime}]")
         elif isinstance(block, mcp_types.EmbeddedResource):
             resource = block.resource
             if hasattr(resource, "text"):

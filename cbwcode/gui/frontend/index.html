@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>mewcode</title>
+<link rel="stylesheet" href="/app.css?v=20261223-25">
+</head>
+<body>
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M2.4 4.6h3.9l1.4 1.7h5.9v6.4a1 1 0 0 1-1 1H3.4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 2.6h5l3 3v7.8H4z"/><path d="M9 2.6v3h3"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 16 16"><path d="M3.4 4.6 6.2 7.3l-2.8 2.7M8.4 10.6h4.2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7.1" cy="7.1" r="3.6"/><path d="m9.8 9.8 3.2 3.2"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 16 16"><path d="M3 13.1l.9-3 6.5-6.5 2.1 2.1-6.5 6.5z"/><path d="m9.4 4.6 2 2"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4"/><path d="M2.8 8h10.4M8 2.6c1.7 1.4 2.6 3.3 2.6 5.4S9.7 12 8 13.4C6.3 12 5.4 10.1 5.4 8S6.3 4 8 2.6z"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 16 16"><path d="M8.8 2.4 4 9h3.3l-1 4.6L11 7H7.7z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16"><path d="M8 2.4l1.3 3.4 3.4 1.3-3.4 1.3L8 11.8 6.7 8.4 3.3 7.1l3.4-1.3z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="m3.4 8.5 3 3L12.7 5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="m4.3 4.3 7.4 7.4M11.7 4.3l-7.4 7.4"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 16 16"><path d="m6.2 4 4 4-4 4"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 16 16"><path d="M8 12.6V3.6M4.2 7.4 8 3.6l3.8 3.8"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 16 16"><path d="M12 8H3.4M7.2 4.2 3.4 8l3.8 3.8"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4.8" y="4.8" width="6.4" height="6.4" rx="1.4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.6" y="5.6" width="7" height="7" rx="1.4"/><path d="M10.4 5.6V3.4H3.4v7h2.2"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 16 16"><rect x="2.6" y="3.2" width="10.8" height="9.6" rx="1.6"/><path d="M9.6 3.2v9.6"/></symbol>
+  <symbol id="i-users" viewBox="0 0 16 16"><circle cx="5.8" cy="6" r="2.2"/><path d="M2.4 12.6c.4-2 1.7-3.2 3.4-3.2s3 1.2 3.4 3.2"/><circle cx="11" cy="6.6" r="1.7"/><path d="M10.6 9.6c1.5.2 2.6 1.2 3 2.8"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13.2 2.6v2.8H10.4"/></symbol>
+  <symbol id="i-external" viewBox="0 0 16 16"><path d="M9.4 3.4h3.2v3.2"/><path d="M12.6 3.4 7.2 8.8"/><path d="M11.4 9.6v2.4a.8.8 0 0 1-.8.8H4.2a.8.8 0 0 1-.8-.8V5.6a.8.8 0 0 1 .8-.8h2.4"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 16 16"><path d="M9.6 2.8h3.6v3.6"/><path d="M13.2 2.8 8.6 7.4"/><path d="M6.4 13.2H2.8V9.6"/><path d="M2.8 13.2 7.4 8.6"/></symbol>
+  <symbol id="i-collapse" viewBox="0 0 16 16"><path d="M13.2 6.4H9.6V2.8"/><path d="M9.6 6.4 13.6 2.4"/><path d="M2.8 9.6h3.6v3.6"/><path d="M6.4 9.6 2.4 13.6"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M3 4.6h10M3 8h10M3 11.4h10"/><circle cx="6" cy="4.6" r="1.4" fill="currentColor" stroke="none"/><circle cx="10.4" cy="8" r="1.4" fill="currentColor" stroke="none"/><circle cx="5.2" cy="11.4" r="1.4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 16 16"><path d="M8 2.6 13 5.4 8 8.2 3 5.4z"/><path d="m3 8.2 5 2.8 5-2.8"/><path d="m3 11 5 2.8 5-2.8"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13.4 9.7A5.7 5.7 0 0 1 6.3 2.6a5.8 5.8 0 1 0 7.1 7.1z"/></symbol>
+  <symbol id="i-cog" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.9v1.3M8 12.8v1.3M1.9 8h1.3M12.8 8h1.3M3.7 3.7 4.6 4.6M11.4 11.4l.9.9M3.7 12.3l.9-.9M11.4 4.6l.9-.9"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.4h10M6.2 4.4V3.2h3.6v1.2M4.4 4.4l.6 8.1a1 1 0 0 0 1 .9h4a1 1 0 0 0 1-.9l.6-8.1"/><path d="M6.8 7v3.6M9.2 7v3.6"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 16 16"><path d="M5.8 8.8V4.4a.9.9 0 0 1 1.8 0v3.2M7.6 7.6V3.4a.9.9 0 0 1 1.8 0v4.2M9.4 7.6V4a.9.9 0 0 1 1.8 0v4.2M11.2 8V5.4a.9.9 0 0 1 1.8 0v4.2c0 2.7-1.8 4.4-4.4 4.4H8.2c-1.4 0-2.5-.6-3.3-1.8L2.8 9.9a1 1 0 0 1 1.6-1.2l1.4 1.4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2.2 12.8 4v3.8c0 3-2 5-4.8 6-2.8-1-4.8-3-4.8-6V4z"/><path d="M8 5.8v2.4M8 10.7v.1"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 16 16"><rect x="3" y="2.4" width="10" height="11.2" rx="2"/><path d="M5.4 4.4h5.2M5.4 7.2h5.2M5.4 10h3.2"/></symbol>
+</svg>
+
+<div class="app booting">
+  <div class="resizer resizer-left" id="resizer-left" title="拖动调整左侧栏宽度"></div>
+  <div class="resizer resizer-right" id="resizer-right" title="拖动调整右侧面板宽度"></div>
+  <aside class="sidebar">
+    <div class="sidebar-top">
+      <div class="sidebar-head">
+        <button class="sidebar-title" id="sidebar-title" type="button" title="切换项目">
+          <span>项目</span>
+          <svg class="icon"><use href="#i-chevron"></use></svg>
+        </button>
+        <div class="sidebar-head-actions">
+          <button class="icon-btn" id="new-thread" type="button" title="新对话（⌘N）" aria-label="新对话">
+            <svg class="icon"><use href="#i-plus"></use></svg>
+          </button>
+          <button class="icon-btn" id="sidebar-hide" type="button" title="隐藏左侧栏" aria-label="隐藏左侧栏">
+            <svg class="icon"><use href="#i-collapse"></use></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-scroll">
+      <div class="thread-list" id="thread-list"></div>
+    </div>
+
+    <div class="sidebar-bottom">
+      <div class="settings-wrap" id="settings-wrap">
+        <div class="settings-menu" id="settings-menu" role="menu" aria-label="设置" hidden>
+          <div class="settings-label">外观</div>
+          <div class="settings-theme" role="group" aria-label="主题">
+            <button class="settings-theme-btn" data-theme="light" type="button">
+              <svg class="icon"><use href="#i-sun"></use></svg>
+              <span>日间</span>
+            </button>
+            <button class="settings-theme-btn" data-theme="dark" type="button">
+              <svg class="icon"><use href="#i-moon"></use></svg>
+              <span>夜间</span>
+            </button>
+          </div>
+          <div class="settings-sep"></div>
+          <button class="env-entry" id="env-entry" type="button" role="menuitem">
+            <svg class="icon"><use href="#i-layers"></use></svg>
+            <span class="env-entry-label">Skills 与 MCP</span>
+            <span class="env-entry-counts" id="env-entry-counts"></span>
+          </button>
+        </div>
+        <button class="settings-entry" id="settings-entry" type="button" aria-haspopup="menu" aria-expanded="false" title="设置">
+          <svg class="icon"><use href="#i-cog"></use></svg>
+          <span class="settings-entry-label">设置</span>
+          <kbd>⌘,</kbd>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn" id="sidebar-toggle" type="button" title="显示或隐藏左侧栏">
+          <svg class="icon"><use href="#i-panel"></use></svg>
+        </button>
+      </div>
+      <div class="topbar-right">
+        <button class="icon-btn" id="panel-toggle" type="button" title="显示或隐藏工作区面板">
+          <svg class="icon"><use href="#i-panel"></use></svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="transcript" id="transcript">
+      <div class="stream">
+        <div class="empty" id="empty">
+          <h1>Build With mewcode</h1>
+        </div>
+        <div class="messages" id="messages"></div>
+      </div>
+    </section>
+
+    <footer class="composer-zone">
+      <div class="composer-inner">
+        <div class="project-picker" id="project-overlay" hidden>
+          <div class="project-search-row">
+            <svg class="icon"><use href="#i-search"></use></svg>
+            <input class="project-search" id="project-search" type="text" placeholder="搜索项目" spellcheck="false" autocomplete="off">
+          </div>
+          <div class="project-list" id="project-list"></div>
+          <button class="project-picker-add" id="project-add" type="button">
+            <svg class="icon"><use href="#i-plus"></use></svg>
+            <span>选择目录并新建会话</span>
+          </button>
+        </div>
+        <div class="command-menu" id="command-menu" hidden></div>
+        <div class="composer" id="composer">
+          <textarea id="input" rows="1" placeholder="描述你想完成的任务…" spellcheck="false"></textarea>
+          <div class="composer-bar">
+            <div class="composer-left">
+              <span class="chip chip-muted chip-local" title="本地工作区">本地</span>
+              <button class="chip project-chip" id="cwd-chip" type="button" title="选择项目目录"></button>
+              <div class="mode-wrap" id="mode-wrap">
+                <button class="mode-chip" id="mode-chip" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="审批模式"></button>
+                <div class="mode-menu" id="mode-menu" hidden>
+                  <div class="mode-menu-head">
+                    <span>如何批准 Agent 的操作？</span>
+                    <button class="mode-menu-link" id="mode-help" type="button">了解更多</button>
+                  </div>
+                  <div class="mode-options" id="mode-options" role="listbox" aria-label="审批模式"></div>
+                </div>
+              </div>
+            </div>
+            <button class="send" id="send" type="button" title="发送（Enter）" disabled>
+              <svg class="icon"><use href="#i-arrow-up"></use></svg>
+            </button>
+          </div>
+        </div>
+        <div class="composer-ctx">
+          <div class="energy-track" title="上下文用量">
+            <div class="energy-fill" id="energy-fill"></div>
+          </div>
+          <span class="energy-label" id="ctx-pill" title="上下文用量">上下文 0%</span>
+        </div>
+        <div class="hints">
+          <span><kbd>Enter</kbd> 发送</span>
+          <span><kbd>Shift</kbd>+<kbd>Enter</kbd> 换行</span>
+          <span><kbd>Esc</kbd> 停止</span>
+          <span><kbd>/</kbd> 命令</span>
+        </div>
+        <div class="suggestions" id="suggestions">
+          <button type="button" data-prompt="帮我设计并开发一个应用">
+            <svg class="icon"><use href="#i-layers"></use></svg>
+            <span>应用开发</span>
+          </button>
+          <button type="button" data-prompt="带我熟悉这个仓库的结构">
+            <svg class="icon"><use href="#i-search"></use></svg>
+            <span>项目理解</span>
+          </button>
+          <button type="button" data-prompt="帮我构思一个有创意的游戏 Demo">
+            <svg class="icon"><use href="#i-spark"></use></svg>
+            <span>游戏创意</span>
+          </button>
+          <button type="button" data-prompt="帮我编写一个实用的工具脚本">
+            <svg class="icon"><use href="#i-terminal"></use></svg>
+            <span>工具脚本</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <aside class="inspector" id="inspector" aria-label="工作区面板">
+    <div class="ins-tabs" role="tablist" aria-label="工作区标签页">
+      <button class="ins-add" id="ins-add" type="button" title="新建标签页" aria-label="新建标签页">
+        <svg class="icon"><use href="#i-plus"></use></svg>
+      </button>
+      <div class="ins-tablist" id="ins-tablist"></div>
+    </div>
+
+    <div class="ins-start" id="pane-start" hidden>
+      <div class="start-inner">
+        <div class="start-kicker">从这里开始</div>
+        <div class="start-list" id="start-list"></div>
+      </div>
+    </div>
+
+    <div class="ins-pane" id="pane-changes" hidden>
+      <div class="pane-scroll">
+        <div class="pane-head">
+          <span class="pane-title">本次对话的变更</span>
+          <span class="pane-count" id="changes-count">0</span>
+        </div>
+        <div class="changed-list" id="changed-list"></div>
+      </div>
+    </div>
+
+    <div class="ins-pane" id="pane-files" hidden>
+      <div class="pane-scroll files-scroll">
+        <div class="pane-head">
+          <span class="pane-title">工作区文件</span>
+          <button class="mini-btn" id="tree-refresh" type="button" title="刷新">
+            <svg class="icon"><use href="#i-refresh"></use></svg>
+          </button>
+        </div>
+        <div class="file-tree" id="file-tree"></div>
+      </div>
+    </div>
+
+    <div class="ins-pane" id="pane-browser" hidden>
+      <form class="browser-bar" id="browser-form">
+        <input id="browser-url" type="text" placeholder="http://localhost:3000" spellcheck="false" autocomplete="off">
+        <button class="icon-btn" id="browser-go" type="submit" title="在面板中打开">
+          <svg class="icon"><use href="#i-arrow-up"></use></svg>
+        </button>
+        <button class="icon-btn" id="browser-external" type="button" title="在系统浏览器中打开">
+          <svg class="icon"><use href="#i-external"></use></svg>
+        </button>
+        <button class="icon-btn" id="browser-expand" type="button" title="全宽预览">
+          <svg class="icon"><use href="#i-expand"></use></svg>
+        </button>
+      </form>
+      <div class="browser-hint" id="browser-hint">
+        在 mewcode 内打开本地开发服务器（例如 <code>http://localhost:3000</code>）或外部网站，点击链接会在面板内跳转。
+      </div>
+      <iframe id="browser-frame" title="内嵌浏览器" hidden></iframe>
+    </div>
+
+    <div class="ins-pane" id="pane-context" hidden>
+      <div class="pane-scroll">
+        <div class="pane-head"><span class="pane-title">会话</span></div>
+        <div class="ins-card sess">
+          <div class="sess-model" id="sess-model">—</div>
+          <div class="sess-meta" id="sess-provider">—</div>
+          <div class="sess-meta mono" id="sess-id" title="点击复制会话 ID">—</div>
+        </div>
+
+        <div class="pane-head"><span class="pane-title">上下文</span></div>
+        <div class="ins-card">
+          <div class="ctx-bar"><div class="ctx-fill" id="ctx-fill"></div></div>
+          <div class="ctx-nums">
+            <span id="ctx-used">0 token</span>
+            <span class="ctx-total" id="ctx-total">—</span>
+          </div>
+        </div>
+
+        <div class="pane-head"><span class="pane-title">活动</span></div>
+        <div class="activity" id="activity">
+          <div class="ins-empty" id="activity-empty">还没有工具调用</div>
+        </div>
+
+        <div class="ins-section" id="tasks-section" hidden>
+          <div class="pane-head"><span class="pane-title">后台任务</span></div>
+          <div class="task-list" id="task-list"></div>
+        </div>
+
+        <div class="ins-section" id="teams-section" hidden>
+          <div class="pane-head"><span class="pane-title">团队</span></div>
+          <div class="team-list" id="team-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="file-view" id="file-view" hidden>
+      <div class="file-view-head">
+        <button class="icon-btn" id="file-back" type="button" title="返回">
+          <svg class="icon"><use href="#i-arrow-left"></use></svg>
+        </button>
+        <span class="file-view-path" id="file-view-path">文件</span>
+        <button class="icon-btn" id="file-copy" type="button" title="复制内容">
+          <svg class="icon"><use href="#i-copy"></use></svg>
+        </button>
+      </div>
+      <div class="file-view-meta" id="file-view-meta"></div>
+      <pre class="file-view-body" id="file-view-body"></pre>
+    </div>
+
+    <div class="env-view" id="env-view" hidden>
+      <div class="file-view-head">
+        <button class="icon-btn" id="env-back" type="button" title="关闭">
+          <svg class="icon"><use href="#i-arrow-left"></use></svg>
+        </button>
+        <span class="file-view-path">Skills 与 MCP</span>
+        <button class="icon-btn" id="env-refresh" type="button" title="重新扫描">
+          <svg class="icon"><use href="#i-refresh"></use></svg>
+        </button>
+      </div>
+      <div class="pane-scroll">
+        <div class="pane-head">
+          <span class="pane-title">Skills</span>
+          <span class="pane-count" id="skills-count">0</span>
+        </div>
+        <div class="env-items" id="skill-list"></div>
+
+        <div class="pane-head">
+          <span class="pane-title">MCP 服务器</span>
+          <span class="pane-count" id="mcp-count">0</span>
+        </div>
+        <div class="env-items" id="mcp-list"></div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<div class="overlay" id="perm-overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="perm-title">
+    <h2 id="perm-title">需要授权</h2>
+    <p class="sub">mewcode 想执行一个可能修改工作区的操作。</p>
+    <div class="perm-tool" id="perm-tool">工具</div>
+    <pre class="perm-desc" id="perm-desc"></pre>
+    <div class="modal-actions">
+      <button class="btn" id="perm-deny" type="button">拒绝</button>
+      <button class="btn" id="perm-always" type="button">始终允许</button>
+      <button class="btn primary" id="perm-allow" type="button">允许</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ask-overlay" hidden>
+  <div class="modal ask-modal" role="dialog" aria-modal="true" aria-labelledby="ask-title">
+    <h2 id="ask-title">Agent 需要你的回答</h2>
+    <p class="sub">回答会作为工具结果返回给 Agent，当前任务将继续执行。</p>
+    <div class="ask-body" id="ask-body"></div>
+    <div class="modal-actions">
+      <button class="btn" id="ask-cancel" type="button">取消</button>
+      <button class="btn primary" id="ask-submit" type="button">提交回答</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="plan-overlay" hidden>
+  <div class="modal plan-modal" role="dialog" aria-modal="true" aria-labelledby="plan-title">
+    <h2 id="plan-title">计划已生成，等待审批</h2>
+    <p class="sub plan-path" id="plan-path"></p>
+    <pre class="plan-body" id="plan-body"></pre>
+    <textarea class="plan-feedback" id="plan-feedback" rows="3" placeholder="如果计划需要修改，在这里写下反馈后点击“反馈修改”…"></textarea>
+    <div class="modal-actions">
+      <button class="btn" id="plan-cancel" type="button">取消</button>
+      <button class="btn" id="plan-feedback-submit" type="button">反馈修改</button>
+      <button class="btn" id="plan-manual" type="button">按当前模式执行</button>
+      <button class="btn primary" id="plan-auto" type="button">自动执行</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="dir-overlay" hidden>
+  <div class="modal dir-modal" role="dialog" aria-modal="true" aria-labelledby="dir-title">
+    <h2 id="dir-title">选择工作区目录</h2>
+    <p class="sub">将在所选目录下开始新的会话。</p>
+    <div class="dir-current" id="dir-current"></div>
+    <div class="dir-list" id="dir-list"></div>
+    <div class="modal-actions">
+      <button class="btn" id="dir-up" type="button">上一级</button>
+      <button class="btn" id="dir-cancel" type="button">取消</button>
+      <button class="btn primary" id="dir-choose" type="button">在此新建会话</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="/app.js?v=20261223-25"></script>
+</body>
+</html>

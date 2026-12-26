@@ -33,7 +33,20 @@ from cbwcode.permissions import (
 )
 from cbwcode.hooks import HookContext, HookEngine, ToolRejectedError
 from cbwcode.hooks.engine import HookNotification
-from cbwcode.prompts import build_environment_context, build_plan_mode_reminder, build_system_prompt
+from cbwcode.interactions import (
+    ASK_USER_TIMEOUT_SECONDS,
+    AskUserRequest,
+    PlanApprovalChoice,
+    PlanApprovalDecision,
+    PlanApprovalRequest,
+    PermissionModeChanged,
+)
+from cbwcode.prompts import (
+    build_environment_context,
+    build_plan_mode_exit_reminder,
+    build_plan_mode_reminder,
+    build_system_prompt,
+)
 from cbwcode.tools import ToolRegistry
 from cbwcode.tools.base import (
     MAX_OUTPUT_CHARS,
@@ -153,6 +166,9 @@ AgentEvent = (
     | UsageEvent
     | ErrorEvent
     | PermissionRequest
+    | AskUserRequest
+    | PlanApprovalRequest
+    | PermissionModeChanged
     | CompactNotification
     | HookEvent
 )
@@ -313,6 +329,12 @@ class Agent:
         self.permission_mode: PermissionMode = (
             permission_checker.mode if permission_checker else PermissionMode.DEFAULT
         )
+        # 进入 Plan 模式前的权限模式，计划获批后按 MANUAL 恢复时使用。
+        self._pre_plan_mode: PermissionMode = (
+            PermissionMode.DEFAULT
+            if self.permission_mode == PermissionMode.PLAN
+            else self.permission_mode
+        )
         self.context_window = context_window
         self.compact_breaker = CompactCircuitBreaker()
         # 保存重建工作上下文所需的快照，在 Layer 2 压缩对话后使用：
@@ -368,6 +390,10 @@ class Agent:
     def plan_mode(self) -> bool:
         return self.permission_mode == PermissionMode.PLAN
 
+    @property
+    def pre_plan_mode(self) -> PermissionMode:
+        return self._pre_plan_mode
+
 
     @property
     def coordinator_mode(self) -> bool:
@@ -400,6 +426,10 @@ class Agent:
         return self._plan_path_cache
 
     def set_permission_mode(self, mode: PermissionMode) -> None:
+        # 从其他模式切入 Plan 时记住原模式；从 Plan 切出时保留该值，
+        # 这样手动退出或审批恢复都能回到正确模式。
+        if mode == PermissionMode.PLAN and self.permission_mode != PermissionMode.PLAN:
+            self._pre_plan_mode = self.permission_mode
         self.permission_mode = mode
         if self.permission_checker:
             self.permission_checker.mode = mode
@@ -572,13 +602,17 @@ class Agent:
                 # 流式工具执行：收到完整 tool_use 就立刻提交执行，不等整个响应结束
                 if isinstance(event, ToolUseEvent):
                     tc = collector.response.tool_calls[-1]
-                    # 需要交互式权限确认的工具延迟到流结束后顺序执行
+                    # 需要权限确认或需要用户输入的工具，延迟到流结束后顺序执行；
+                    # 其余工具保持流式并发执行。
                     tool = self.registry.get(tc.tool_name)
                     needs_ask = False
                     if tool and self.permission_checker:
                         decision = self.permission_checker.check(tool, tc.arguments)
                         needs_ask = decision.effect == "ask"
-                    if needs_ask:
+                    needs_user_input = bool(
+                        tool and getattr(tool, "requires_user_input", False)
+                    )
+                    if needs_ask or needs_user_input:
                         deferred_tool_calls.append(tc)
                     else:
                         executor.submit(self._execute_single_tool_direct(tc))
@@ -713,13 +747,13 @@ class Agent:
                     elapsed=br.elapsed,
                 )
 
-            # 需要交互式权限确认的工具，在流结束后顺序执行
+            # 需要权限确认或用户输入的工具，在流结束后顺序执行
             for tc in deferred_tool_calls:
                 result: ToolResult | None = None
                 elapsed = 0.0
 
                 async for item in self._execute_tool(tc):
-                    if isinstance(item, PermissionRequest):
+                    if isinstance(item, (PermissionRequest, AskUserRequest)):
                         yield item
                     else:
                         result, elapsed = item
@@ -745,8 +779,14 @@ class Agent:
                     elapsed=elapsed,
                 )
 
+            # 只有成功执行的 ExitPlanMode 才唤起计划审批；参数/文件缺失导致的
+            # 工具错误应交给模型自己修正。
+            result_by_id = {item.tool_use_id: item for item in tool_results}
             exit_plan_called = any(
-                tc.tool_name == "ExitPlanMode" for tc in response.tool_calls
+                tc.tool_name == "ExitPlanMode"
+                and tc.tool_id in result_by_id
+                and not result_by_id[tc.tool_id].is_error
+                for tc in response.tool_calls
             )
             # 聚合预算：一轮并行工具的结果落在同一条消息里，单条阈值管不住
             # 合计超限的情况。进历史前把整批处理完，消息一出生就是终态
@@ -766,8 +806,70 @@ class Agent:
 
             if exit_plan_called:
                 yield TurnComplete(turn=iteration)
-                yield LoopComplete(total_turns=iteration)
-                break
+
+                plan_path_obj = self._get_plan_path()
+                try:
+                    plan_content = plan_path_obj.read_text(encoding="utf-8")
+                except OSError:
+                    plan_content = ""
+
+                future: asyncio.Future[PlanApprovalDecision | None] = (
+                    asyncio.get_running_loop().create_future()
+                )
+                yield PlanApprovalRequest(
+                    plan_path=str(plan_path_obj),
+                    plan=plan_content,
+                    future=future,
+                )
+                decision = await future
+
+                if decision is None or decision.choice == PlanApprovalChoice.CANCEL:
+                    # 用户取消：留在 Plan 模式，本轮结束。
+                    yield LoopComplete(total_turns=iteration)
+                    break
+
+                if decision.choice == PlanApprovalChoice.YOLO:
+                    self.set_permission_mode(PermissionMode.BYPASS)
+                    yield PermissionModeChanged(mode=self.permission_mode)
+                elif decision.choice == PlanApprovalChoice.MANUAL:
+                    self.set_permission_mode(self._pre_plan_mode)
+                    yield PermissionModeChanged(mode=self.permission_mode)
+                elif decision.choice == PlanApprovalChoice.FEEDBACK:
+                    feedback = (decision.feedback or "").strip()
+                    if not feedback:
+                        yield LoopComplete(total_turns=iteration)
+                        break
+                    conversation.add_user_message(
+                        "The user reviewed your plan and requested changes. "
+                        "Revise the plan file and call ExitPlanMode again when ready.\n\n"
+                        f"User feedback:\n{feedback}"
+                    )
+                    if self.hook_engine:
+                        ctx = self._build_hook_context("turn_end")
+                        await self.hook_engine.run_hooks("turn_end", ctx)
+                        for he in self._drain_hook_events():
+                            yield he
+                    continue
+
+                # 批准执行（YOLO 或 MANUAL）：把计划全文与退出提醒交给模型，
+                # 同一轮 run() 内继续下一轮，无需前端另起一次运行。
+                exit_msg = build_plan_mode_exit_reminder(
+                    str(plan_path_obj),
+                    plan_path_obj.exists() or bool(plan_content),
+                )
+                execute_text = (
+                    exit_msg
+                    + "\n\nUser has approved your plan. You can now start coding."
+                )
+                if plan_content:
+                    execute_text += "\n\nApproved Plan:\n" + plan_content
+                conversation.add_user_message(execute_text)
+                if self.hook_engine:
+                    ctx = self._build_hook_context("turn_end")
+                    await self.hook_engine.run_hooks("turn_end", ctx)
+                    for he in self._drain_hook_events():
+                        yield he
+                continue
 
             if self.hook_engine:
                 ctx = self._build_hook_context("turn_end")
@@ -850,6 +952,17 @@ class Agent:
                     result=ToolResult(output=f"Permission denied: {decision.reason}", is_error=True),
                     elapsed=time.monotonic() - start,
                 )
+
+        if getattr(tool, "requires_user_input", False):
+            return _ToolExecResult(
+                tool_id=tc.tool_id,
+                tool_name=tc.tool_name,
+                result=ToolResult(
+                    output="Error: interactive tool requires user input; deferred path was not used",
+                    is_error=True,
+                ),
+                elapsed=time.monotonic() - start,
+            )
 
         try:
             params = tool.params_model.model_validate(tc.arguments)
@@ -973,11 +1086,41 @@ class Agent:
 
         try:
             params = tool.params_model.model_validate(tc.arguments)
-            result = await tool.execute(params)
+            if getattr(tool, "requires_user_input", False):
+                questions = tool.build_questions(params)
+                future: asyncio.Future[dict[str, str] | None] = (
+                    asyncio.get_running_loop().create_future()
+                )
+                yield AskUserRequest(
+                    tool_id=tc.tool_id,
+                    questions=questions,
+                    future=future,
+                )
+                try:
+                    answers = await asyncio.wait_for(
+                        future, timeout=ASK_USER_TIMEOUT_SECONDS
+                    )
+                except asyncio.TimeoutError:
+                    result = ToolResult(
+                        output="User did not respond within 5 minutes",
+                        is_error=True,
+                    )
+                else:
+                    if answers is None:
+                        result = ToolResult(
+                            output="User cancelled the question",
+                            is_error=True,
+                        )
+                    else:
+                        result = tool.format_result(params, answers)
+            else:
+                result = await tool.execute(params)
         except ValidationError as e:
             result = ToolResult(
                 output=f"Parameter validation error: {e}", is_error=True
             )
+        except asyncio.CancelledError:
+            raise
         except Exception as e:
             result = ToolResult(
                 output=f"Tool execution error: {e}", is_error=True
@@ -1303,6 +1446,12 @@ class Agent:
                         output="Permission denied: non-interactive agent cannot prompt user",
                         is_error=True,
                     )
+
+        if getattr(tool, "requires_user_input", False):
+            return ToolResult(
+                output="Permission denied: non-interactive agent cannot prompt user",
+                is_error=True,
+            )
 
         try:
             params = tool.params_model.model_validate(tc.arguments)

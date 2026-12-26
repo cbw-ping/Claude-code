@@ -57,6 +57,37 @@ def main() -> None:
         default=False,
         help="Start in remote mode: WebSocket server on 0.0.0.0:18888 with browser UI",
     )
+    parser.add_argument(
+        "--gui",
+        action="store_true",
+        default=False,
+        help="Launch the desktop GUI (default mode; kept for compatibility)",
+    )
+    parser.add_argument(
+        "--tui",
+        action="store_true",
+        default=False,
+        help="Legacy terminal UI (Textual). Desktop GUI is the default frontend.",
+    )
+    parser.add_argument(
+        "--gui-port",
+        type=int,
+        default=0,
+        metavar="PORT",
+        help="Port for the local GUI bridge (0 = pick a free port)",
+    )
+    parser.add_argument(
+        "--gui-native",
+        action="store_true",
+        default=False,
+        help="Use the pywebview native window instead of a browser window (default: Google Chrome)",
+    )
+    parser.add_argument(
+        "--cwd",
+        default=None,
+        metavar="DIR",
+        help="Initial workspace directory (defaults to the current directory)",
+    )
     args = parser.parse_args()
 
     try:
@@ -90,10 +121,26 @@ def main() -> None:
             mcp_servers=config.mcp_servers,
             hook_engine=hook_engine,
             config=config,
+            work_dir=args.cwd,
         )
         asyncio.run(server.run())
         return
 
+    # 默认前端：桌面 GUI（原生窗口加载本地前端），agent 核心与 TUI 共用
+    if not args.tui:
+        from cbwcode.gui.window import run_gui
+
+        run_gui(
+            config=config,
+            permission_mode=permission_mode,
+            hook_engine=hook_engine,
+            port=args.gui_port,
+            prefer_native=args.gui_native,
+            work_dir=args.cwd,
+        )
+        return
+
+    # 遗留终端 TUI（--tui），待确认移除
     from cbwcode.app import CBWCodeApp
     from cbwcode.driver import NoAltScreenDriver
 

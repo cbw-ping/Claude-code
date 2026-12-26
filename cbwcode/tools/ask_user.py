@@ -1,10 +1,14 @@
 from __future__ import annotations
 
-import asyncio
 from typing import Any
 
 from pydantic import BaseModel, Field
 
+from cbwcode.interactions import (
+    AskUserRequest,
+    format_question_answers,
+    normalize_questions,
+)
 from cbwcode.tools.base import Tool, ToolResult
 
 
@@ -24,18 +28,6 @@ class AskUserParams(BaseModel):
     )
 
 
-class AskUserEvent:
-
-
-    def __init__(
-        self,
-        questions: list[dict[str, Any]],
-        future: asyncio.Future[dict[str, str]],
-    ) -> None:
-        self.questions = questions
-        self.future = future
-
-
 class AskUserTool(Tool):
     name = "AskUserQuestion"
     description = (
@@ -46,31 +38,26 @@ class AskUserTool(Tool):
     )
     params_model = AskUserParams
     category: str = "read"
+    # Agent 据此把工具调用延后到模型流结束，并走交互式 Future 流程。
+    requires_user_input: bool = True
 
+    def build_questions(self, params: AskUserParams) -> list[dict[str, Any]]:
+        """生成前端统一格式的问题列表。"""
+        return normalize_questions([item.model_dump() for item in params.questions])
 
-    def __init__(self) -> None:
-        self._pending_event: AskUserEvent | None = None
+    def format_result(
+        self, params: AskUserParams, answers: dict[str, Any] | None
+    ) -> ToolResult:
+        questions = self.build_questions(params)
+        return ToolResult(output=format_question_answers(questions, answers))
 
     async def execute(self, params: AskUserParams) -> ToolResult:
-        questions_data = [q.model_dump() for q in params.questions]
+        # 正常交互路径由 Agent 捕获 AskUserRequest 后回填答案，不直接走到这里。
+        return ToolResult(
+            output="AskUserQuestion requires an interactive frontend",
+            is_error=True,
+        )
 
-        loop = asyncio.get_running_loop()
-        future: asyncio.Future[dict[str, str]] = loop.create_future()
 
-        self._pending_event = AskUserEvent(questions=questions_data, future=future)
-
-        try:
-            answers = await asyncio.wait_for(future, timeout=300)
-        except asyncio.TimeoutError:
-            return ToolResult(
-                output="User did not respond within 5 minutes", is_error=True
-            )
-        finally:
-            self._pending_event = None
-
-        lines = []
-        for q in params.questions:
-            answer = answers.get(q.name, "(no answer)")
-            lines.append(f"{q.name}: {answer}")
-
-        return ToolResult(output="\n".join(lines))
+# 兼容旧导入；新代码应使用 cbwcode.interactions.AskUserRequest。
+AskUserEvent = AskUserRequest

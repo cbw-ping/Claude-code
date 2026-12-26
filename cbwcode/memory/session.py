@@ -291,7 +291,7 @@ class Session:
     def __init__(
         self,
         session_id: str,
-        file: IO[str],
+        file: IO[str] | None,
         meta: SessionMeta,
         sessions_dir: Path,
     ) -> None:
@@ -300,11 +300,22 @@ class Session:
         self.meta = meta
         self._sessions_dir = sessions_dir
 
+    def _ensure_file(self) -> IO[str]:
+        """延迟落盘：首次写入内容时才创建 jsonl 文件。"""
+        if self._file is None or self._file.closed:
+            self._file = open(
+                self._sessions_dir / f"{self.session_id}.jsonl",
+                "a",
+                encoding="utf-8",
+            )  # noqa: SIM115
+        return self._file
+
     def append(self, message: Message) -> None:
         records = SessionRecord.from_message(message)
+        file = self._ensure_file()
         for record in records:
-            self._file.write(record.to_jsonl() + "\n")
-        self._file.flush()
+            file.write(record.to_jsonl() + "\n")
+        file.flush()
 
         self.meta.message_count += 1
         self.meta.last_active = datetime.now(timezone.utc)
@@ -321,9 +332,15 @@ class Session:
         结构性标记而非对话轮次。last_active 仍会更新，以保证 session 按最近
         使用排序。
         """
-        self._file.write(record.to_jsonl() + "\n")
-        self._file.flush()
+        file = self._ensure_file()
+        file.write(record.to_jsonl() + "\n")
+        file.flush()
         self.meta.last_active = datetime.now(timezone.utc)
+        self.meta.save(self._sessions_dir / f"{self.session_id}.meta")
+
+    def rename(self, title: str) -> None:
+        self._ensure_file()
+        self.meta.title = title
         self.meta.save(self._sessions_dir / f"{self.session_id}.meta")
 
 
@@ -399,10 +416,18 @@ class SessionManager:
         self._sessions_dir.mkdir(parents=True, exist_ok=True)
 
 
-    def create(self) -> Session:
+    def create(self, deferred: bool = False) -> Session:
         session_id = _generate_session_id()
-        jsonl_path = self._sessions_dir / f"{session_id}.jsonl"
         meta = SessionMeta(id=session_id)
+        if deferred:
+            # 延迟创建：没有任何消息的会话不写入磁盘，避免空对话不断累积
+            return Session(
+                session_id=session_id,
+                file=None,
+                meta=meta,
+                sessions_dir=self._sessions_dir,
+            )
+        jsonl_path = self._sessions_dir / f"{session_id}.jsonl"
         meta.save(self._sessions_dir / f"{session_id}.meta")
 
         file = open(jsonl_path, "a", encoding="utf-8")  # noqa: SIM115
@@ -483,6 +508,32 @@ class SessionManager:
             meta_path.unlink()
             deleted = True
         return deleted
+
+    def cleanup_empty(self) -> int:
+        """清理历史遗留的空会话（没有消息、没有标题、无内容）。"""
+        removed = 0
+        for meta_path in list(self._sessions_dir.glob("*.meta")):
+            meta = SessionMeta.load(meta_path)
+            if meta is None or meta.message_count > 0 or meta.title:
+                continue
+            jsonl_path = self._sessions_dir / f"{meta.id}.jsonl"
+            try:
+                if jsonl_path.exists() and jsonl_path.stat().st_size > 0:
+                    continue
+            except OSError:
+                continue
+            if self.delete(meta.id):
+                removed += 1
+        return removed
+
+    def rename(self, session_id: str, title: str) -> bool:
+        meta_path = self._sessions_dir / f"{session_id}.meta"
+        meta = SessionMeta.load(meta_path)
+        if meta is None:
+            return False
+        meta.title = title
+        meta.save(meta_path)
+        return True
 
     def cleanup(self, max_age_days: int = DEFAULT_MAX_AGE_DAYS) -> int:
         cutoff = datetime.now(timezone.utc) - timedelta(days=max_age_days)

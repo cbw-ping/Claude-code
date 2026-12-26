@@ -19,12 +19,15 @@ from textual.widgets.option_list import Option
 
 from cbwcode.agent import (
     Agent,
+    AskUserRequest,
     CompactNotification,
     ErrorEvent,
     HookEvent,
     LoopComplete,
+    PermissionModeChanged,
     PermissionRequest,
     PermissionResponse,
+    PlanApprovalRequest,
     RetryEvent,
     StreamText,
     ThinkingText,
@@ -81,7 +84,7 @@ from rich.text import Text as RichText
 from textual.theme import Theme
 from cbwcode.tools import ToolRegistry, create_default_registry
 from cbwcode.tools.agent_tool import AgentTool
-from cbwcode.tools.ask_user import AskUserEvent, AskUserTool
+from cbwcode.tools.ask_user import AskUserTool
 from cbwcode.tools.impl.tool_search import ToolSearchTool
 from cbwcode.tools.install_skill import InstallSkillTool
 from cbwcode.tools.load_skill import LoadSkill
@@ -656,6 +659,9 @@ class CBWCodeApp(App):
         self._teammate_timer = None
         # 记录本次会话是否曾退出过 Plan Mode，用于重入时注入提示
         self._has_exited_plan_mode: bool = False
+        self._pending_askuser_request: AskUserRequest | None = None
+        self._pending_plan_request: PlanApprovalRequest | None = None
+        self._pending_perm_request: PermissionRequest | None = None
 
     @staticmethod
     def _make_banner(model: str = "", work_dir: str = "") -> Table:
@@ -1022,11 +1028,9 @@ class CBWCodeApp(App):
         if self.agent is None:
             return
         if enabled:
-            self._pre_plan_mode = self.agent.permission_mode
             self.agent.set_permission_mode(PermissionMode.PLAN)
         else:
-            restore = getattr(self, "_pre_plan_mode", PermissionMode.DEFAULT)
-            self.agent.set_permission_mode(restore)
+            self.agent.set_permission_mode(self.agent.pre_plan_mode)
         self._update_mode_label()
 
     def get_token_count(self) -> tuple[int, int]:
@@ -1441,15 +1445,24 @@ class CBWCodeApp(App):
                 elif isinstance(event, PermissionRequest):
                     await self._handle_permission_request(event)
 
+                elif isinstance(event, AskUserRequest):
+                    await self._handle_askuser(event)
+
+                elif isinstance(event, PlanApprovalRequest):
+                    await self._handle_plan_approval(event)
+
+                elif isinstance(event, PermissionModeChanged):
+                    if event.mode != PermissionMode.PLAN:
+                        self._has_exited_plan_mode = True
+                    self._update_mode_label()
+
                 elif isinstance(event, ToolResultEvent):
                     block = tool_blocks.get(event.tool_id)
                     if block:
                         block.set_result(event.output, event.is_error, event.elapsed)
                     self.call_after_refresh(chat.scroll_end, animate=False)
-
-                    ask_tool = self.registry.get("AskUserQuestion")
-                    if ask_tool and isinstance(ask_tool, AskUserTool) and ask_tool._pending_event:
-                        await self._handle_askuser(ask_tool._pending_event)
+                    if event.tool_name == "AskUserQuestion":
+                        self._remove_askuser_widget(clear_pending=False)
 
                 elif isinstance(event, TurnComplete):
                     if self.session:
@@ -1528,10 +1541,6 @@ class CBWCodeApp(App):
                         asyncio.ensure_future(
                             self._update_session_summary()
                         )
-                    if self.agent.plan_mode:
-                        asyncio.ensure_future(
-                            self._show_plan_approval()
-                        )
 
             # 收尾：渲染剩余的累积文本
             if accumulated_text and streaming_label is not None:
@@ -1602,11 +1611,12 @@ class CBWCodeApp(App):
             self._send_message("", is_notification=True)
         )
 
-    async def _show_plan_approval(self) -> None:
+    async def _handle_plan_approval(self, request: PlanApprovalRequest) -> None:
         from cbwcode.plan_dialog import InlinePlanWidget
 
         chat = self.query_one("#chat-area", VerticalScroll)
-        widget = InlinePlanWidget()
+        widget = InlinePlanWidget(request.plan_path, request.plan)
+        self._pending_plan_request = request
         await chat.mount(widget)
         self.call_after_refresh(chat.scroll_end, animate=False)
         try:
@@ -1617,9 +1627,12 @@ class CBWCodeApp(App):
     def on_inline_plan_widget_responded(
         self, event: "InlinePlanWidget.Responded"
     ) -> None:
-        from cbwcode.plan_dialog import InlinePlanWidget, PlanChoice
-        from cbwcode.prompts import build_plan_mode_exit_reminder
+        from cbwcode.plan_dialog import InlinePlanWidget
 
+        req = self._pending_plan_request
+        if req is not None and not req.future.done():
+            req.future.set_result(event.decision)
+        self._pending_plan_request = None
         try:
             self.query_one("#plan-inline", InlinePlanWidget).remove()
         except Exception:
@@ -1630,57 +1643,33 @@ class CBWCodeApp(App):
         except Exception:
             pass
 
-        if self.agent is None:
-            return
-
-        choice = event.choice
-        feedback = event.feedback
-        plan_path = self.agent._get_plan_path()
-        plan_exists = plan_path.exists()
-        plan_content = ""
-        if plan_exists:
-            try:
-                plan_content = plan_path.read_text(encoding="utf-8")
-            except Exception:
-                pass
-
-        pre = getattr(self, "_pre_plan_mode", PermissionMode.DEFAULT)
-        if choice == PlanChoice.YOLO:
-            self.agent.set_permission_mode(PermissionMode.BYPASS)
-            self._update_mode_label()
-            # 构建退出提示并标记已退出 Plan Mode
-            exit_msg = build_plan_mode_exit_reminder(str(plan_path), plan_exists)
-            self._has_exited_plan_mode = True
-            execute_text = exit_msg + "\n\nUser has approved your plan. You can now start coding."
-            if plan_content:
-                execute_text += "\n\nApproved Plan:\n" + plan_content
-            self.send_user_message(execute_text)
-        elif choice == PlanChoice.MANUAL:
-            self.agent.set_permission_mode(pre)
-            self._update_mode_label()
-            # 构建退出提示并标记已退出 Plan Mode
-            exit_msg = build_plan_mode_exit_reminder(str(plan_path), plan_exists)
-            self._has_exited_plan_mode = True
-            execute_text = exit_msg + "\n\nUser has approved your plan. You can now start coding."
-            if plan_content:
-                execute_text += "\n\nApproved Plan:\n" + plan_content
-            self.send_user_message(execute_text)
-        elif choice == PlanChoice.FEEDBACK:
-            if feedback:
-                self.send_user_message(feedback)
-            else:
-                self._show_system_message("Type your feedback and send.")
-
-    async def _handle_askuser(self, event: AskUserEvent) -> None:
+    async def _handle_askuser(self, request: AskUserRequest) -> None:
         from cbwcode.askuser_dialog import InlineAskUserWidget
 
         chat = self.query_one("#chat-area", VerticalScroll)
-        widget = InlineAskUserWidget(event.questions)
-        self._pending_askuser_event = event
+        widget = InlineAskUserWidget(request.questions)
+        self._pending_askuser_request = request
         await chat.mount(widget)
         self.call_after_refresh(chat.scroll_end, animate=False)
         try:
             self.query_one("#chat-input").disabled = True
+        except Exception:
+            pass
+
+    def _remove_askuser_widget(self, clear_pending: bool = True) -> None:
+        from cbwcode.askuser_dialog import InlineAskUserWidget
+
+        req = self._pending_askuser_request
+        if clear_pending and req is not None and not req.future.done():
+            req.future.set_result(None)
+        self._pending_askuser_request = None
+        try:
+            self.query_one("#askuser-inline", InlineAskUserWidget).remove()
+        except Exception:
+            pass
+        try:
+            self.query_one("#chat-input").disabled = False
+            self.query_one("#chat-input").focus()
         except Exception:
             pass
 
@@ -1689,10 +1678,10 @@ class CBWCodeApp(App):
     ) -> None:
         from cbwcode.askuser_dialog import InlineAskUserWidget
 
-        req = getattr(self, "_pending_askuser_event", None)
+        req = self._pending_askuser_request
         if req is not None and not req.future.done():
-            req.future.set_result(event.answers if event.answers else {})
-            self._pending_askuser_event = None
+            req.future.set_result(event.answers)
+        self._pending_askuser_request = None
         try:
             self.query_one("#askuser-inline", InlineAskUserWidget).remove()
         except Exception:
@@ -1721,6 +1710,26 @@ class CBWCodeApp(App):
         self._stop_spinner()
         self._stop_teammate_polling()
         self._agent_task = None
+        # 取消/异常退出时，内联交互组件可能还挂在聊天区；统一清掉并释放输入框。
+        for widget_id, attr in (
+            ("#askuser-inline", "_pending_askuser_request"),
+            ("#plan-inline", "_pending_plan_request"),
+            ("#perm-inline", "_pending_perm_request"),
+        ):
+            try:
+                self.query_one(widget_id).remove()
+            except Exception:
+                pass
+            req = getattr(self, attr, None)
+            if req is not None and not req.future.done():
+                req.future.cancel()
+            setattr(self, attr, None)
+        try:
+            inp = self.query_one("#chat-input", ChatInput)
+            inp.disabled = False
+            inp.focus()
+        except Exception:
+            pass
         if self._teammate_tree is not None:
             self._teammate_tree.remove()
             self._teammate_tree = None
@@ -1813,7 +1822,7 @@ class CBWCodeApp(App):
         from cbwcode.permission_dialog import InlinePermissionWidget
 
         req = getattr(self, "_pending_perm_request", None)
-        if req is not None:
+        if req is not None and not req.future.done():
             req.future.set_result(event.response)
             self._pending_perm_request = None
         # 从聊天区移除权限弹窗组件
