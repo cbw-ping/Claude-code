@@ -29,6 +29,8 @@ class TeammateInfo:
     is_active: bool | None = None
     joined_at: int = 0
     progress: Optional[TeammateProgress] = None
+    # "worktree"：独立 Git worktree；"shared"：直接使用项目工作区（无需 Git）
+    isolation: str = "worktree"
 
     def to_dict(self) -> dict:
         # config.json 里的键名一律用驼峰。
@@ -42,6 +44,7 @@ class TeammateInfo:
             "worktreePath": self.worktree_path,
             "backendType": self.backend_type,
             "isActive": self.is_active,
+            "isolation": self.isolation,
         }
 
     @classmethod
@@ -55,6 +58,8 @@ class TeammateInfo:
             backend_type=data.get("backendType", ""),
             is_active=data.get("isActive"),
             joined_at=data.get("joinedAt", 0),
+            isolation=data.get("isolation")
+            or ("worktree" if data.get("worktreePath") else "shared"),
         )
 
 

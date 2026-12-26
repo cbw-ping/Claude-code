@@ -27,7 +27,8 @@ def build_teammate_cli(team_name: str, member_name: str, workdir: str = "") -> s
         cd <workdir> && <python> -m cbwcode --teammate --team-name <t> --agent-name <n>
 
     workdir 控制 spawn 出来的进程在哪个目录运行；传空则回退到 lead 的当前目录，
-    这样邮箱路径能解析成同一个位置（worktree 隔离时传非空的 worktree 路径）。
+    这样邮箱路径能解析成同一个位置（有独立 worktree 时传 worktree 路径，
+    非 Git 目录则传共享项目工作区路径）。
     输出格式与 __main__.py 里解析 --teammate 的分支一一对应。
     """
     if not workdir:

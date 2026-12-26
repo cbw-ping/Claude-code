@@ -1183,6 +1183,7 @@
           m.agentId,
           m.status,
           m.isActive,
+          m.isolation,
           m.toolUseCount,
           m.tokens,
           m.activity,
@@ -1220,7 +1221,11 @@
         const row = el("div", "team-member");
         const top = el("div", "team-member-top");
         const nameEl = el("span", "team-member-name", `@${escapeHtml(m.name || "teammate")}`);
-        nameEl.title = `${m.agentType || ""} · ${m.model || ""} · ${m.worktreePath || ""}`;
+        const isolation = m.isolation || (m.worktreePath ? "worktree" : "shared");
+        const isolationLabel = isolation === "shared" ? "共享工作区" : "独立 worktree";
+        nameEl.title =
+          `${m.agentType || ""} · ${m.model || ""} · ` +
+          `${m.worktreePath || isolationLabel}`;
         top.appendChild(nameEl);
 
         const status = String(m.status || (m.isActive ? "running" : "idle"));
@@ -1233,6 +1238,7 @@
         const meta = el("div", "team-member-meta");
         meta.textContent =
           `${m.agentType || "teammate"} · ${m.backendType || "in-process"} · ` +
+          `${isolationLabel} · ` +
           `${Number(m.toolUseCount) || 0} 次工具调用 · ${fmtTokens(m.tokens)} tokens`;
         row.appendChild(meta);
 

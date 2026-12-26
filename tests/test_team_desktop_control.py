@@ -129,6 +129,7 @@ def test_team_snapshot_exposes_member_progress():
     entry = snapshot[0]["members"][0]
     assert entry["name"] == "alice"
     assert entry["status"] == "running"
+    assert entry["isolation"] == "worktree"
     assert entry["tokens"] == 1500
     assert entry["toolUseCount"] == 1
     assert "Reading a.py" in entry["activity"]
@@ -541,3 +542,148 @@ async def test_agent_tool_spawns_observable_long_running_in_process_teammate(git
     with contextlib.suppress(asyncio.CancelledError):
         await asyncio.wait_for(handle.task, timeout=2)
     assert member.progress.status == "stopped"
+
+
+@pytest.mark.asyncio
+async def test_agent_tool_uses_shared_workspace_in_non_git_dir(tmp_path: Path):
+    import contextlib
+
+    workspace = tmp_path / "plain-folder"
+    workspace.mkdir()
+    (workspace / "notes.txt").write_text("hello\n", encoding="utf-8")
+    client = ScriptedClient()
+    parent = Agent(
+        client=client,
+        registry=create_default_registry(),
+        protocol="anthropic",
+        work_dir=str(workspace),
+    )
+    parent._full_registry = parent.registry
+    worktree_manager = WorktreeManager(str(workspace))
+    team_manager = TeamManager(
+        worktree_manager=worktree_manager,
+        trace_manager=TraceManager(),
+        teammate_mode="in-process",
+        is_interactive=False,
+    )
+    team_manager.create_team(
+        name="demo",
+        lead_agent_id=parent.agent_id,
+        teammate_mode="in-process",
+        is_interactive=False,
+    )
+    tool = AgentTool(
+        agent_loader=AgentLoader(str(workspace)),
+        task_manager=TaskManager(),
+        trace_manager=TraceManager(),
+        parent_agent=parent,
+        enable_fork=False,
+        worktree_manager=worktree_manager,
+        team_manager=team_manager,
+    )
+    tool._agent_loader.load_all()
+
+    result = await tool.execute(
+        AgentToolParams(
+            prompt="read notes",
+            description="shared workspace teammate",
+            team_name="demo",
+            name="worker",
+        )
+    )
+
+    assert not result.is_error
+    assert "Isolation: shared workspace" in result.output
+    assert "Workspace:" in result.output
+    # 非 Git 目录不能被偷偷初始化成 Git 仓库，也不能残留空的 worktree 目录。
+    assert not (workspace / ".git").exists()
+    assert not (workspace / ".cbwcode" / "worktrees").exists()
+
+    team = team_manager.get_team("demo")
+    member = team.get_member("worker")
+    assert member is not None
+    assert member.isolation == "shared"
+    assert member.worktree_path == ""
+    handle = team_manager._inprocess_handles.get(member.agent_id)
+    assert handle is not None
+    assert handle.agent.work_dir == str(workspace.resolve())
+    assert "shared project workspace" in handle.agent.instructions_content
+
+    for _ in range(50):
+        if member.progress is not None and member.progress.status == "idle":
+            break
+        await asyncio.sleep(0.02)
+
+    stopped = team_manager.stop_member("worker")
+    assert stopped is not None and stopped[1] is True
+    with contextlib.suppress(asyncio.CancelledError):
+        await asyncio.wait_for(handle.task, timeout=2)
+
+
+@pytest.mark.asyncio
+async def test_agent_tool_respects_explicit_shared_isolation_in_git_repo(git_repo: Path):
+    from unittest.mock import patch
+
+    parent = Agent(
+        client=ScriptedClient(),
+        registry=create_default_registry(),
+        protocol="anthropic",
+        work_dir=str(git_repo),
+    )
+    parent._full_registry = parent.registry
+    worktree_manager = WorktreeManager(str(git_repo))
+    assert worktree_manager.can_create_worktree() is True
+    team_manager = TeamManager(
+        worktree_manager=worktree_manager,
+        trace_manager=TraceManager(),
+        teammate_mode="in-process",
+        is_interactive=False,
+    )
+    team_manager.create_team(
+        name="demo",
+        lead_agent_id=parent.agent_id,
+        teammate_mode="in-process",
+        is_interactive=False,
+    )
+    captured: dict[str, Any] = {}
+
+    class FakeHandle:
+        done = False
+
+        def cancel(self) -> None:
+            self.done = True
+
+    def fake_spawn(**kwargs):
+        captured.update(kwargs)
+        return FakeHandle()
+
+    tool = AgentTool(
+        agent_loader=AgentLoader(str(git_repo)),
+        task_manager=TaskManager(),
+        trace_manager=TraceManager(),
+        parent_agent=parent,
+        enable_fork=False,
+        worktree_manager=worktree_manager,
+        team_manager=team_manager,
+    )
+    tool._agent_loader.load_all()
+    with patch("cbwcode.teams.spawn_inprocess.spawn_inprocess_teammate", side_effect=fake_spawn):
+        result = await tool.execute(
+            AgentToolParams(
+                prompt="work in shared",
+                description="shared teammate",
+                team_name="demo",
+                name="worker",
+                isolation="none",
+            )
+        )
+
+    assert not result.is_error
+    assert "Isolation: shared workspace" in result.output
+    assert captured["agent"].work_dir == str(git_repo.resolve())
+    member = team_manager.get_team("demo").get_member("worker")
+    assert member is not None
+    assert member.isolation == "shared"
+    assert member.worktree_path == ""
+    assert not worktree_manager.active
+    assert not (git_repo / ".cbwcode" / "worktrees").exists()

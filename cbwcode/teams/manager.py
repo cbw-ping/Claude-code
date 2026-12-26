@@ -321,6 +321,7 @@ class TeamManager:
                         "model": member.model,
                         "worktreePath": member.worktree_path,
                         "backendType": member.backend_type,
+                        "isolation": member.isolation,
                         "isActive": member.is_active,
                         "status": status,
                         "tokens": progress_data.get("tokenCount", 0),

@@ -101,6 +101,20 @@ class TestModels:
         assert restored.name == "alice"
         assert restored.agent_id == "abc123"
         assert restored.is_active is True
+        assert restored.isolation == "worktree"
+
+        shared = TeammateInfo(
+            name="bob",
+            agent_id="def456",
+            agent_type="worker",
+            model="sonnet",
+            worktree_path="",
+            backend_type="in-process",
+            isolation="shared",
+        )
+        restored_shared = TeammateInfo.from_dict(shared.to_dict())
+        assert restored_shared.worktree_path == ""
+        assert restored_shared.isolation == "shared"
 
     def test_agent_team_save_load(self, tmp_dir):
         config_path = str(Path(tmp_dir) / "team" / "config.json")
@@ -763,7 +777,7 @@ class TestTeamFileSchema:
         assert set(data) == {"name", "description", "createdAt", "leadAgentId", "members"}
         assert set(data["members"][0]) == {
             "agentId", "name", "agentType", "model",
-            "joinedAt", "worktreePath", "backendType", "isActive",
+            "joinedAt", "worktreePath", "backendType", "isActive", "isolation",
         }
         # config_path 是运行时算出来的，不该写进文件
         assert "config_path" not in data and "configPath" not in data

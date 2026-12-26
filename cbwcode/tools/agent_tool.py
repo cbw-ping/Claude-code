@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -25,7 +26,15 @@ class AgentToolParams(BaseModel):
     model: str | None = None
     run_in_background: bool = False
     name: str | None = None
-    isolation: str | None = None
+    isolation: str | None = Field(
+        default=None,
+        description=(
+            "For non-team sub-agents: use 'worktree' to request an isolated Git worktree. "
+            "For team members: 'shared' or 'none' forces direct use of the project workspace. "
+            "When omitted, team members use an isolated Git worktree if the workspace is a "
+            "Git repository with a commit, otherwise they automatically use the shared workspace."
+        ),
+    )
     plan_mode_required: bool = Field(
         default=False,
         description=(
@@ -43,7 +52,9 @@ class AgentToolParams(BaseModel):
             "teammate under this team (created via TeamCreate). Unlike regular sub-agents, "
             "team members run in their own terminal, persist after the lead returns, and "
             "communicate with each other via SendMessage. Without team_name the agent "
-            "runs as a one-shot sub-agent that blocks and returns inline."
+            "runs as a one-shot sub-agent that blocks and returns inline. Teammates need "
+            "no Git repository: they use a worktree when available and otherwise share "
+            "the workspace automatically. Never run git init just to spawn a teammate."
         ),
     )
 
@@ -72,6 +83,19 @@ TEAMMATE_ADDENDUM = (
     "Do NOT use absolute paths from the original project — they are outside your sandbox and will be rejected."
 )
 
+SHARED_WORKSPACE_ADDENDUM = (
+    "\n\nIMPORTANT: You are running as an agent in a team.\n"
+    "Just writing a response in text is not visible to others\n"
+    "on your team - you MUST use the SendMessage tool.\n"
+    "The user interacts primarily with the team lead.\n"
+    "Your work is coordinated through the task system\n"
+    "and teammate messaging.\n\n"
+    "You are working directly in the shared project workspace (no Git worktree isolation). "
+    "All file paths you use should be relative to your current working directory. "
+    "Your edits are immediately visible to the Lead and other teammates, so coordinate via "
+    "SendMessage before touching files another teammate may also modify."
+)
+
 
 class AgentTool(Tool):
     name = "Agent"
@@ -79,7 +103,10 @@ class AgentTool(Tool):
         "Launch a sub-agent to handle a task in an isolated context. "
         "Use subagent_type to select a predefined agent type (e.g. Explore, Plan, general-purpose), "
         "or leave it empty to fork the current conversation. "
-        "Use team_name to spawn a teammate in an existing team."
+        "Use team_name to spawn a teammate in an existing team. "
+        "Teammates automatically use an isolated Git worktree when the workspace is a Git repo "
+        "with a commit; otherwise they share the project workspace, so NEVER run git init just "
+        "to spawn a teammate."
     )
     params_model = AgentToolParams
     category = "command"
@@ -285,9 +312,6 @@ class AgentTool(Tool):
     async def _execute_as_teammate(self, p: AgentToolParams) -> ToolResult:
         if self._team_manager is None:
             return ToolResult(output="TeamManager not configured.", is_error=True)
-        if self._worktree_manager is None:
-            return ToolResult(output="WorktreeManager not configured for team spawn.", is_error=True)
-
         from cbwcode.agents.fork import ForkError, build_forked_messages
         from cbwcode.agents.parser import AgentDef
         from cbwcode.agents.tool_filter import build_teammate_tools
@@ -357,12 +381,40 @@ class AgentTool(Tool):
                 source="builtin",
             )
 
-        # 2. 创建 worktree
+        # 2. 准备队友工作目录：Git 仓库优先使用独立 worktree；否则降级为共享工作区。
+        #    Team 不能因为目录不是 Git 仓库（或还没有提交）就拒绝启动。
+        parent_work_dir = getattr(self._parent_agent, "work_dir", None) or "."
+        work_dir = str(Path(parent_work_dir).expanduser().resolve())
+        pt = getattr(p, "isolation", None)
+        force_shared = str(pt or "").strip().lower() in {
+            "shared", "none", "workspace", "in-process",
+        }
+        wt = None
+        isolation = "shared"
         wt_name = f"team-{p.team_name}/{teammate_name}"
-        try:
-            wt = await self._worktree_manager.create(wt_name, "HEAD")
-        except Exception as e:
-            return ToolResult(output=f"Failed to create worktree for teammate: {e}", is_error=True)
+        can_worktree = (
+            not force_shared
+            and self._worktree_manager is not None
+            and self._worktree_manager.can_create_worktree()
+        )
+        if can_worktree:
+            try:
+                wt = await self._worktree_manager.create(wt_name, "HEAD")
+                work_dir = wt.path
+                isolation = "worktree"
+            except Exception as e:
+                # 例如 worktree 路径冲突/权限问题：继续用共享工作区，不让队友直接失败。
+                log.info(
+                    "[teammate] worktree unavailable for %s, using shared workspace: %s",
+                    teammate_name,
+                    e,
+                )
+        else:
+            log.info(
+                "[teammate] using shared workspace for %s: %s",
+                teammate_name,
+                "requested by isolation" if force_shared else "not a git repo with a commit",
+            )
 
         # 3. 选择 LLM
         client = self._select_llm(p, definition)
@@ -401,13 +453,18 @@ class AgentTool(Tool):
         log.info("[teammate] result_tools=%d names=%s", len(_tm_tools), _tm_tools)
 
         # 6. 创建子 agent 并附加队友专属指令
-        instructions = (definition.system_prompt or "") + TEAMMATE_ADDENDUM
+        addendum = (
+            TEAMMATE_ADDENDUM
+            if isolation == "worktree"
+            else SHARED_WORKSPACE_ADDENDUM
+        )
+        instructions = (definition.system_prompt or "") + addendum
 
         # 标了 plan_mode_required 的队友以计划模式启动：只能读不能改，
         # 写出计划交 lead 审批，通过后才切回正常权限。
         checker = PermissionChecker(
             detector=DangerousCommandDetector(),
-            sandbox=PathSandbox(wt.path),
+            sandbox=PathSandbox(work_dir),
             rule_engine=RuleEngine(),
             mode=PermissionMode.PLAN if p.plan_mode_required else PermissionMode.BYPASS,
         )
@@ -416,7 +473,7 @@ class AgentTool(Tool):
             client=client,
             registry=teammate_registry,
             protocol=self._parent_agent.protocol,
-            work_dir=wt.path,
+            work_dir=work_dir,
             max_iterations=definition.max_turns,
             permission_checker=checker,
             context_window=self._parent_agent.context_window,
@@ -455,17 +512,18 @@ class AgentTool(Tool):
             agent_id=agent_id,
             agent_type=definition.agent_type,
             model=p.model or definition.model,
-            worktree_path=wt.path,
+            worktree_path=wt.path if wt is not None else "",
             backend_type=backend.value,
             is_active=True,
             joined_at=int(time.time()),
+            isolation=isolation,
         )
         self._team_manager.register_member(p.team_name, member)
 
         # 8. 按后端类型启动队友
         if backend in (BackendType.TMUX, BackendType.ITERM2):
             return self._spawn_pane_teammate(
-                p, team, member, backend, wt, agent_id, teammate_name
+                p, team, member, backend, work_dir, isolation, agent_id, teammate_name
             )
 
         # 进程内模式：使用与外部 worker 相同的长驻队友主循环，从而支持
@@ -486,12 +544,23 @@ class AgentTool(Tool):
         )
         self._team_manager.register_inprocess_handle(agent_id, handle)
 
+        workspace_line = (
+            f"Worktree: {wt.path}"
+            if wt is not None
+            else f"Workspace: {work_dir} (shared)"
+        )
+        isolation_line = (
+            "Isolation: git worktree"
+            if wt is not None
+            else "Isolation: shared workspace (no Git required)"
+        )
         return ToolResult(
             output=(
                 f"Teammate '{teammate_name}' spawned in team '{p.team_name}'.\n"
                 f"Agent ID: {agent_id}\n"
                 f"Backend: {backend.value}\n"
-                f"Worktree: {wt.path}\n"
+                f"{workspace_line}\n"
+                f"{isolation_line}\n"
                 f"Status: running\n"
                 f"Use SendMessage to communicate, TaskStop to stop this teammate."
             )
@@ -499,7 +568,8 @@ class AgentTool(Tool):
 
 
     def _spawn_pane_teammate(
-        self, p: Any, team: Any, member: Any, backend: Any, wt: Any,
+        self, p: Any, team: Any, member: Any, backend: Any,
+        work_dir: str, isolation: str,
         agent_id: str, teammate_name: str,
     ) -> ToolResult:
         from cbwcode.teams.models import BackendType
@@ -520,7 +590,7 @@ class AgentTool(Tool):
             )
 
         # 构造把本 cbwcode 拉起为队友 worker 模式的命令，cd 到该队友的 worktree
-        cli_command = build_teammate_cli(p.team_name, teammate_name, wt.path)
+        cli_command = build_teammate_cli(p.team_name, teammate_name, work_dir)
 
         try:
             if backend == BackendType.TMUX:
@@ -546,12 +616,18 @@ class AgentTool(Tool):
                 is_error=True,
             )
 
+        workspace_line = (
+            f"Worktree: {work_dir}"
+            if isolation == "worktree"
+            else f"Workspace: {work_dir} (shared)"
+        )
         return ToolResult(
             output=(
                 f"Teammate '{teammate_name}' spawned in team '{p.team_name}'.\n"
                 f"Agent ID: {agent_id}\n"
                 f"Backend: {backend.value} (pane)\n"
-                f"Worktree: {wt.path}\n"
+                f"{workspace_line}\n"
+                f"Isolation: {isolation}\n"
                 f"The teammate is running in an independent process."
             )
         )

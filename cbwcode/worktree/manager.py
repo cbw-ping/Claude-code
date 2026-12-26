@@ -57,6 +57,23 @@ class WorktreeManager:
             env=env,
         )
 
+    def can_create_worktree(self) -> bool:
+        """当前目录是否具备创建 worktree 的条件：在 Git 仓库内且已有提交。
+
+        团队队友在非 Git 目录或尚无提交的仓库里应降级为共享工作区，
+        不能因为 worktree 不可用就拒绝启动。
+        """
+        if not Path(self.repo_root).is_dir():
+            return False
+        try:
+            inside = self._run_git(["rev-parse", "--is-inside-work-tree"])
+            if inside.returncode != 0 or inside.stdout.strip() != "true":
+                return False
+            head = self._run_git(["rev-parse", "--verify", "HEAD"])
+            return head.returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            return False
+
     # ------------------------------------------------------------------
     # 快速恢复：直接从文件系统读取 HEAD SHA，无需启动 git 子进程
     # ------------------------------------------------------------------
